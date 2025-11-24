@@ -20,5 +20,5 @@
     labels:
       caddy: chat.poppylabs.dev
       caddy.reverse_proxy: openwebui:8080
-      caddy.tls.dns: "cloudflare ***REMOVED***"
-      caddy.tls.resolvers: "1.1.1.1"
+      caddy.tls.dns: "cloudflare {{ CLOUDFLARE_API_TOKEN }}"
+      caddy.tls.resolvers: 1.1.1.1
