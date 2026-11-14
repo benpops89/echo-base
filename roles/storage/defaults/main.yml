@@ -1,0 +1,8 @@
+---
+# Pool/dataset definitions are per-host (they depend on host hardware),
+# so define storage_zfs_pools and storage_zfs_datasets in host_vars/<host>.yml.
+# Schema: pools are a list of vdevs; `type` is optional (omit for a plain
+# single vdev). Members should be /dev/disk/by-id/ paths.
+# See host_vars/coruscant.yml for a working example.
+storage_zfs_pools: []
+storage_zfs_datasets: []

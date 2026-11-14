@@ -1,0 +1,21 @@
+---
+- name: Create ZFS pools
+  ansible.builtin.command:
+    cmd: >-
+      zpool create -f {{ item.name }}
+      {%- for vdev in item.vdevs %} {{ vdev.type | default('') }} {{ vdev.members | join(' ') }}{% endfor %}
+    creates: /{{ item.name }}
+  loop: "{{ storage_zfs_pools }}"
+
+- name: Create ZFS datasets
+  community.general.zfs:
+    name: "{{ item.name }}"
+    state: present
+    extra_zfs_properties: "{{ item.extra_zfs_properties | default({}) }}"
+  loop: "{{ storage_zfs_datasets }}"
+
+- name: List disk serials (run with --tags serials)
+  ansible.builtin.shell:
+    cmd: lsblk -d -o NAME,SERIAL,SIZE,ROTA,MODEL; echo; ls -l /dev/disk/by-id/ | grep -v '[0-9]$'
+  changed_when: false
+  tags: ['never', 'serials']

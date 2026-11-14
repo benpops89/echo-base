@@ -1,0 +1,33 @@
+---
+# ZFS pools. Each pool is a list of vdevs; `type` is optional (omit for a
+# plain single vdev, e.g. stripe). Members should be /dev/disk/by-id/ paths
+# so pool membership survives re-enumeration. Run `--tags serials` to list
+# disk serials and fill in the placeholders below.
+storage_zfs_pools:
+  - name: hddpool
+    vdevs:
+      - type: raidz2
+        members:
+          - /dev/disk/by-id/REPLACE_ME_HDD_1
+          - /dev/disk/by-id/REPLACE_ME_HDD_2
+          - /dev/disk/by-id/REPLACE_ME_HDD_3
+          - /dev/disk/by-id/REPLACE_ME_HDD_4
+  - name: ssdpool
+    vdevs:
+      - type: mirror
+        members:
+          - /dev/disk/by-id/REPLACE_ME_SSD_1
+          - /dev/disk/by-id/REPLACE_ME_SSD_2
+      - type: mirror
+        members:
+          - /dev/disk/by-id/REPLACE_ME_SSD_3
+          - /dev/disk/by-id/REPLACE_ME_SSD_4
+
+# ZFS datasets to create on the pools above.
+# Example:
+#   storage_zfs_datasets:
+#     - name: hddpool/media
+#       extra_zfs_properties:
+#         compression: zstd
+#         atime: "off"
+storage_zfs_datasets: []

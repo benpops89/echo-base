@@ -1,0 +1,11 @@
+---
+- name: Install ZFS and prerequisites
+  ansible.builtin.apt:
+    name:
+      - zfsutils-linux
+      - linux-headers-generic
+    state: present
+    update_cache: true
+
+- name: Setup ZFS pools and datasets
+  ansible.builtin.include_tasks: "zfs.yml"
