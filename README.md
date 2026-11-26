@@ -123,3 +123,28 @@ Apply changes:
 ```bash
 mise run apply
 ```
+
+### 🔐 Secret scanning
+
+Secrets are scanned with [gitleaks](https://github.com/gitleaks/gitleaks) via
+[prek](https://prek.j178.dev/) git hooks (`prek.toml`):
+
+- **pre-commit** – scans the staged diff, blocks the commit on a finding
+- **pre-push** – scans the full history, blocks the push on a finding
+
+```bash
+mise install          # installs gitleaks
+prek install --hook-type pre-commit
+prek install --hook-type pre-push
+
+prek run --all-files  # run manually
+gitleaks git --redact .   # audit the entire history
+```
+
+Rules live in `.gitleaks.toml`; the default ruleset is extended with a
+`cloudflare-api-token` rule covering the space-separated Caddy form
+(`cloudflare <token>`), which upstream does not match.
+
+> ⚠️ The Cloudflare token committed in `5b86c4c` / `92c01e7` / `f64f3bb` is
+> still present in git history and must be rotated. The pre-push hook fails
+> until that history is rewritten.

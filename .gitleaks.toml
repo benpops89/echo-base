@@ -1,0 +1,17 @@
+# Gitleaks configuration.
+# Docs: https://github.com/gitleaks/gitleaks#configuration
+#
+# The default ruleset is kept, with one addition: Cloudflare API tokens passed
+# as a space-separated Caddy argument (`cloudflare <token>`) are not matched by
+# the upstream `cloudflare-api-key` rule, which requires a `:`/`=` separator.
+# See commit 5b86c4c for the leak that motivated this rule.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "cloudflare-api-token"
+description = "Cloudflare API token (40-char base64url), including the space-separated Caddy DNS form"
+# Matches `cloudflare <token>`, `cloudflare: <token>`, `cloudflare_api_token = <token>`, etc.
+regex = '''(?i)cloudflare[^a-z0-9]{0,5}([a-z0-9_-]{40})(?:[^a-z0-9_-]|$)'''
+keywords = ["cloudflare"]

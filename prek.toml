@@ -1,0 +1,32 @@
+# Configuration for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+#
+# Setup:
+#   mise install          # provides gitleaks (see .mise.toml)
+#   prek install          # installs the pre-commit / pre-push shims
+#
+# Run manually:
+#   prek run --all-files
+#   gitleaks git --redact .        # audit the entire history
+
+[[repos]]
+repo = "local"
+hooks = [
+    {
+        id = "gitleaks-staged",
+        name = "gitleaks (staged changes)",
+        entry = "gitleaks git -c .gitleaks.toml --pre-commit --staged --redact --no-banner -v",
+        language = "system",
+        pass_filenames = false,
+        stages = ["pre-commit"],
+    },
+    {
+        id = "gitleaks-history",
+        name = "gitleaks (full history)",
+        entry = "gitleaks git -c .gitleaks.toml --redact --no-banner -v",
+        language = "system",
+        pass_filenames = false,
+        stages = ["pre-push"],
+    },
+]
