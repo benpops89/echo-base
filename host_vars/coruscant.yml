@@ -25,11 +25,10 @@ storage_zfs_pools:
           - /dev/disk/by-id/wwn-0x5002538fc2517ff6
           - /dev/disk/by-id/wwn-0x5002538f427192b6
 
-# ZFS datasets to create on the pools above.
-# Example:
-#   storage_zfs_datasets:
-#     - name: hddpool/media
-#       extra_zfs_properties:
-#         compression: zstd
-#         atime: "off"
-storage_zfs_datasets: []
+# ZFS datasets to create on the pools above. Docker container data that needs
+# fast disk lives on the SSD pool, so services mount from /ssdpool/docker.
+storage_zfs_datasets:
+  - name: ssdpool/docker
+    extra_zfs_properties:
+      compression: zstd
+      atime: "off"
