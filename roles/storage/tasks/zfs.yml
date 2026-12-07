@@ -6,6 +6,7 @@
       {%- for vdev in item.vdevs %} {{ vdev.type | default('') }} {{ vdev.members | join(' ') }}{% endfor %}
     creates: /{{ item.name }}
   loop: "{{ storage_zfs_pools }}"
+  tags: ['storage', 'storage-zfs']
 
 - name: Create ZFS datasets
   community.general.zfs:
@@ -13,6 +14,7 @@
     state: present
     extra_zfs_properties: "{{ item.extra_zfs_properties | default({}) }}"
   loop: "{{ storage_zfs_datasets }}"
+  tags: ['storage', 'storage-zfs']
 
 - name: List disk serials (run with --tags serials)
   ansible.builtin.shell:

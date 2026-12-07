@@ -6,6 +6,8 @@
       - linux-headers-generic
     state: present
     update_cache: true
+  tags: ['storage', 'storage-packages']
 
 - name: Setup ZFS pools and datasets
   ansible.builtin.include_tasks: "zfs.yml"
+  tags: ['storage', 'storage-zfs']

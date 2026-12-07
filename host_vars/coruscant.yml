@@ -8,20 +8,22 @@ storage_zfs_pools:
     vdevs:
       - type: raidz2
         members:
-          - /dev/disk/by-id/REPLACE_ME_HDD_1
-          - /dev/disk/by-id/REPLACE_ME_HDD_2
-          - /dev/disk/by-id/REPLACE_ME_HDD_3
-          - /dev/disk/by-id/REPLACE_ME_HDD_4
+          - /dev/disk/by-id/wwn-0x5000c500e58606ec
+          - /dev/disk/by-id/wwn-0x5000c500e3dbc715
+          - /dev/disk/by-id/wwn-0x5000c500e3dbd6f0
+          - /dev/disk/by-id/wwn-0x5000c500e47c0c9c
+          - /dev/disk/by-id/wwn-0x5000c500e3dbff3f
+          - /dev/disk/by-id/wwn-0x5000c500e630b821
   - name: ssdpool
     vdevs:
       - type: mirror
         members:
-          - /dev/disk/by-id/REPLACE_ME_SSD_1
-          - /dev/disk/by-id/REPLACE_ME_SSD_2
+          - /dev/disk/by-id/wwn-0x5002538fc251802d
+          - /dev/disk/by-id/wwn-0x5002538fc22136fa
       - type: mirror
         members:
-          - /dev/disk/by-id/REPLACE_ME_SSD_3
-          - /dev/disk/by-id/REPLACE_ME_SSD_4
+          - /dev/disk/by-id/wwn-0x5002538fc2517ff6
+          - /dev/disk/by-id/wwn-0x5002538f427192b6
 
 # ZFS datasets to create on the pools above.
 # Example:

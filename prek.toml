@@ -3,7 +3,7 @@
 #:schema https://www.schemastore.org/prek.json
 #
 # Setup:
-#   mise install          # provides gitleaks (see .mise.toml)
+#   mise install          # provides gitleaks, ansible-lint, tofu (see mise.toml)
 #   prek install          # installs the pre-commit / pre-push shims
 #
 # Run manually:
@@ -28,5 +28,32 @@ hooks = [
         language = "system",
         pass_filenames = false,
         stages = ["pre-push"],
+    },
+    {
+        id = "ansible-syntax-check",
+        name = "ansible syntax check",
+        entry = "bash -c 'set -e; for p in coruscant.yml tungol.yml; do ansible-playbook --syntax-check \"$p\"; done'",
+        language = "system",
+        files = "\\.ya?ml$",
+        pass_filenames = false,
+        stages = ["pre-commit"],
+    },
+    {
+        id = "ansible-lint",
+        name = "ansible-lint",
+        entry = "ansible-lint --profile min",
+        language = "system",
+        files = "\\.ya?ml$",
+        pass_filenames = false,
+        stages = ["pre-commit"],
+    },
+    {
+        id = "tofu-fmt",
+        name = "tofu fmt (check)",
+        entry = "tofu fmt -check -recursive terraform",
+        language = "system",
+        files = "^terraform/.*\\.tf$",
+        pass_filenames = false,
+        stages = ["pre-commit"],
     },
 ]

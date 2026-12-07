@@ -1,6 +1,7 @@
 [tools]
 opentofu = "v1.11.1"
 gitleaks = "8.30.1"
+"pipx:ansible-lint" = "26.11.1"
 
 [env]
 AWS_PROFILE = "terraform"
