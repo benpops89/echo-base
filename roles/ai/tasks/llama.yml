@@ -1,0 +1,61 @@
+---
+- name: Find the mountpoint backing the Docker data root
+  ansible.builtin.command:
+    cmd: findmnt -n -o TARGET --target {{ docker_data_root }}
+  register: llama_mount_check
+  changed_when: false
+  failed_when: false
+
+- name: Assert the Docker data root is its own mountpoint
+  ansible.builtin.assert:
+    that:
+      - llama_mount_check.stdout == docker_data_root
+    fail_msg: >-
+      {{ docker_data_root }} is not a mountpoint (findmnt returned
+      '{{ llama_mount_check.stdout }}'). Create the ssdpool/docker dataset
+      before deploying the router, or the 36 GB model cache lands on /.
+
+- name: Create the router data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ llama_router_data_root }}/cache"
+    - "{{ llama_router_data_root }}/config"
+
+- name: Template the model presets
+  ansible.builtin.template:
+    src: presets.ini.j2
+    dest: "{{ llama_router_data_root }}/config/presets.ini"
+    mode: "0644"
+  notify: Restart llama-router
+
+- name: Run the llama.cpp router container
+  community.docker.docker_container:
+    name: llama-router
+    image: "{{ llama_router_image }}"
+    state: started
+    restart_policy: always
+    command:
+      - --models-preset
+      - /config/presets.ini
+      - --models-max
+      - "1"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    device_requests:
+      - driver: nvidia
+        count: -1
+        capabilities:
+          - - gpu
+    ipc_mode: host
+    published_ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - "{{ llama_router_data_root }}/cache:/root/.cache/llama.cpp"
+      - "{{ llama_router_data_root }}/config:/config:ro"
+    networks:
+      - name: "{{ docker_network_name }}"

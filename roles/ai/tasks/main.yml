@@ -5,6 +5,10 @@
     driver: bridge
     state: present
 
+- name: Include llama.cpp Router Tasks
+  include_tasks: llama.yml
+  tags: ['llama']
+
 - name: Include Ollama Tasks
   include_tasks: ollama.yml
 
