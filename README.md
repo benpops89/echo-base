@@ -59,8 +59,9 @@ OpenTofu configurations live in `terraform/` and use a remote state backend.
 
 ### Prerequisites
 
-- [mise](https://mise.jdx.dev/) for toolchain management (OpenTofu, gitleaks,
-  ansible-lint)
+- [mise](https://mise.jdx.dev/) for toolchain management: this repo pins OpenTofu,
+  gitleaks, ansible-lint and prek; `ansible-core` is expected from your global
+  mise config, since it is shared across projects
 - [fnox](https://fnox.jdx.dev/) with the Proton Pass provider, configured via
   `fnox.toml`, to inject secrets into your shell on entering the project directory
 - AWS CLI authenticated via the SSO profile `terraform` (exported by `mise.toml`)
