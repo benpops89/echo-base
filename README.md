@@ -41,7 +41,7 @@ host-specific values live in `host_vars/`.
 | `storage`    | ZFS pools and datasets, config-driven per host       |
 | `nvidia`     | NVIDIA drivers and container toolkit                 |
 | `database`   | PostgreSQL, MongoDB, Meilisearch                     |
-| `ai`         | ComfyUI, Ollama, Open WebUI                          |
+| `ai`         | llama.cpp router (Qwen4-35B-A3B), ComfyUI, Open WebUI |
 | `automation` | Kestra, n8n                                          |
 | `media`      | HandBrake, MKV processing                            |
 | `pkm`        | Readeck                                              |
