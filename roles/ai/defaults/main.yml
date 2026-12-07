@@ -1,3 +1,15 @@
 ---
 docker_network_name: ai
 ollama_version: 0.22.0
+
+# Container data that needs fast disk lives on the SSD pool (ssdpool, mirror
+# vdevs) rather than in $HOME. Services carve out a directory per container.
+docker_data_root: /ssdpool/docker
+
+# llama.cpp router. The image is pinned by digest because upstream no longer
+# publishes per-build CUDA tags (server-cuda-b<N> stops at b5343): server-cuda
+# resolved to b13043 on 2026-12-07. Re-resolve the tag when moving the pin.
+llama_router_image: "ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3"
+llama_router_data_root: "{{ docker_data_root }}/llama-router"
+llama_model: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL"
+llama_ctx_size: 16384
