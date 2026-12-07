@@ -1,4 +1,4 @@
-default_provider = "pass"
+default_provider = "protonpass"
 
 [providers.protonpass]
 type = "proton-pass"
