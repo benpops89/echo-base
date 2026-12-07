@@ -9,9 +9,6 @@
   include_tasks: llama.yml
   tags: ['llama']
 
-- name: Include Ollama Tasks
-  include_tasks: ollama.yml
-
 - name: Include OpenWebUI Tasks
   include_tasks: openwebui.yml
   tags: ['openwebui']

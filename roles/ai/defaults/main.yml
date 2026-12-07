@@ -1,6 +1,5 @@
 ---
 docker_network_name: ai
-ollama_version: 0.22.0
 
 # Container data that needs fast disk lives on the SSD pool (ssdpool, mirror
 # vdevs) rather than in $HOME. Services carve out a directory per container.
