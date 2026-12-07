@@ -22,6 +22,9 @@
     volumes:
       - "{{ ansible_facts['env']['HOME'] }}/docker/openwebui:/app/backend/data"
     env:
+      # These are PersistentConfig values in Open WebUI: once webui.db has a row,
+      # the environment is ignored. They make a *fresh* install correct; the
+      # existing install is reconciled by hand (see the plan's cut-over step).
       OPENAI_API_BASE_URL: http://llama-router:8080/v1
       OPENAI_API_KEY: sk-local-no-key-needed
       DEFAULT_MODELS: qwen4-35b

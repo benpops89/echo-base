@@ -18,7 +18,7 @@
 - Image: `ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3` (build `b13043`, 2026-12-07). Keep the tag in the string.
 - Model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL`; `llama_ctx_size: 16384`; preset section name `qwen4-35b` (it is the API model id).
 - Router CLI is exactly `--models-preset /config/presets.ini --models-max 1 --host 0.0.0.0 --port 8080`; GPU via `device_requests` (`driver: nvidia`, `count: -1`, `capabilities: [["gpu"]]`) and `ipc_mode: host`; published on `127.0.0.1:8080` only.
-- Open WebUI env: `OPENAI_API_BASE_URL=http://llama-router:8080/v1`, `OPENAI_API_KEY=sk-local-no-key-needed`, `DEFAULT_MODELS=qwen4-35b`, `ENABLE_OLLAMA_API=false`, `WEBUI_SECRET_KEY={{ openwebui_secret_key }}`. `OLLAMA_BASE_URL` is removed. Caddy labels unchanged.
+- Open WebUI env: `OPENAI_API_BASE_URL=http://llama-router:8080/v1`, `OPENAI_API_KEY=sk-local-no-key-needed`, `DEFAULT_MODELS=qwen4-35b`, `ENABLE_OLLAMA_API=false`, `WEBUI_SECRET_KEY={{ openwebui_secret_key }}`. `OLLAMA_BASE_URL` is removed. Caddy labels unchanged. These are `PersistentConfig` values in Open WebUI, so on this existing install they seed nothing and Task 7 Step 3 reconciles the database by hand; the env is what makes a *fresh* install correct.
 - Secret: `openwebui_secret_key: "{{ lookup('env', 'OPENWEBUI_SECRET_KEY') }}"` in `group_vars/all/secrets.yml`; `fnox.toml` reference `openwebui/API Token`; `openwebui.yml` asserts `| length >= 64` before starting the container.
 - Preserve repo conventions: `include_tasks` per service from `tasks/main.yml`, `defaults/main.yml` for versions and paths, `meta/main.yml` untouched, every task named.
 - `~/docker/ollama` data stays on disk. Nothing deletes it.
@@ -30,7 +30,7 @@
 2. **Preset keys the pinned build rejects** — the router would crash-loop and `restart_policy: always` hides it. Log check in Task 4, corrected `presets.ini` is in scope there.
 3. **Model id mismatch** — if router mode derives the id from the HF repo instead of the section name, Open WebUI silently has no default model. `/v1/models` is checked in Task 4, before the frontend moves.
 4. **Cache landing on the root filesystem** — a missing ZFS mount means 36 GB written to `/`. `findmnt` preflight assert in Task 3.
-5. **Stale persisted Ollama config** — env removal alone can leave a dead endpoint in the admin UI. `ENABLE_OLLAMA_API=false` plus a UI check in Task 7.
+5. **Stale persisted Ollama config** — env removal does *not* clear it: `ENABLE_OLLAMA_API` and `OPENAI_*` are `PersistentConfig` rows in `webui.db`, and the database wins over env once populated. Without the one-time reconciliation in Task 7 Step 3, Open WebUI comes back with a dead Ollama endpoint and no working model.
 
 ---
 
@@ -278,8 +278,14 @@ started by hand when needed.
 
 - [ ] **Step 2: Deploy only the router**
 
-Run: `ansible-playbook coruscant.yml --ask-become-pass --tags llama`
-Expected: the dataset/dir/template/container tasks report `changed`, nothing else runs.
+Run: `ansible-playbook coruscant.yml --ask-become-pass --tags storage-zfs,llama`
+Expected: the `ssdpool/docker` dataset task and the router's dir/template/container
+tasks report `changed`, nothing else runs.
+
+`storage-zfs` is required: without it the dataset does not exist and the `findmnt`
+assert fails closed. The untagged `Create docker network` task is skipped too, which
+is fine on `coruscant` because the `ai` network already exists from earlier runs; on
+a host that has never been provisioned, run the full playbook once first.
 
 - [ ] **Step 3: Check the router is healthy and the model id is right**
 
@@ -310,15 +316,20 @@ Expected: a completion, not an error object. On error, read
 - [ ] **Step 5: Verify the split**
 
 ```bash
+docker inspect --format '{{.State.Status}} restarts={{.RestartCount}}' llama-router
 nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
 free -g
 docker logs llama-router 2>&1 | grep -i -E 'per_layer_token_embd|override|tensor.*CPU' | head
+docker logs llama-router 2>&1 | grep -i -E 'not recognized|invalid|error' | head
 ```
 
-Expected: `llama-server` holds ≤11 GB, no `[N/A]`/shared-memory allocation under
-`nvidia-smi`; ~20–22 GB resident with ~100 GB free on a 128 GB host; the log
-shows the Engram tensor placed on CPU rather than sequenced into CUDA. If VRAM
-is over budget, drop `ctx-size` to 8192 and repeat Steps 2–5.
+Expected: `running restarts=0` — a non-zero restart count means the process is
+crash-looping on a preset key upstream rejects (llama.cpp *throws* on unknown keys,
+and `restart_policy: always` would otherwise hide it behind a green Ansible run);
+`llama-server` holds ≤11 GB with no `[N/A]`/shared-memory allocation under
+`nvidia-smi`; ~20–22 GB resident with ~100 GB free on a 128 GB host; the log shows
+the Engram tensor placed on CPU rather than sequenced into CUDA; and the error grep
+is empty. If VRAM is over budget, drop `ctx-size` to 8192 and repeat Steps 2–5.
 
 - [ ] **Step 6: Commit any preset corrections**
 
@@ -504,29 +515,54 @@ Keep the table's existing column alignment style.
 Run: `ansible-playbook coruscant.yml --ask-become-pass`
 Expected: completes with `unreachable=0 failed=0`.
 
-- [ ] **Step 3: Verify the acceptance list**
+- [ ] **Step 3: Reconcile Open WebUI's persisted config (one time)**
+
+Open WebUI stores `ollama.enable`, `ollama.base_urls` and `openai.*` in `webui.db`
+as `PersistentConfig` rows: the environment only seeds rows that do not exist yet, and
+this install already has a populated database. The container therefore comes back up
+still pointing at `http://ollama:11434` with no working model, no matter what the env
+says. Do the cut-over in the admin UI:
+
+1. Open `https://chat.poppylabs.dev` (expect one re-login: `WEBUI_SECRET_KEY` is new).
+2. **Admin Settings → Connections**: set the OpenAI connection to
+   `http://llama-router:8080/v1` with key `sk-local-no-key-needed`, save, then verify
+   the connection and confirm it lists `qwen4-35b`.
+3. Delete or switch off the Ollama connection so nothing points at `ollama:11434`.
+4. **Admin Settings → Models**: set `qwen4-35b` as the default model.
+
+If the UI refuses the change, edit the persisted config while the container is stopped
+(`docker stop openwebui`, then `docker start openwebui` afterwards), using the same
+image to read and rewrite the row:
+
+```bash
+docker exec openwebui python3 -c "import sqlite3,json;d=json.loads(sqlite3.connect('/app/backend/data/webui.db').execute('select data from config order by id desc limit 1').fetchone()[0]);print(json.dumps({k:d[k] for k in ('ollama','openai') if k in d},indent=1))"
+```
+
+`ollama.enable` must be `false`, `openai.enable` `true`, and `openai.api_base_urls`
+must contain `http://llama-router:8080/v1`.
+
+- [ ] **Step 4: Verify the acceptance list**
 
 ```bash
 curl -s http://127.0.0.1:8080/v1/models | grep -q '"id":"qwen4-35b"' && echo models-ok
+docker inspect --format '{{.State.Status}} restarts={{.RestartCount}}' llama-router
 docker ps --format '{{.Names}}' | grep -x ollama && echo "FAIL: ollama still running" || echo ollama-gone
-docker exec openwebui env | grep -q OLLAMA_BASE_URL && echo "FAIL: stale env" || echo env-clean
-docker exec openwebui env | grep -q 'ENABLE_OLLAMA_API=false' && echo ollama-disabled
+docker exec openwebui python3 -c "import sqlite3,json;d=json.loads(sqlite3.connect('/app/backend/data/webui.db').execute('select data from config order by id desc limit 1').fetchone()[0]);print('ollama.enable',d['ollama']['enable']);print('openai.base',d['openai']['api_base_urls'])"
 nvidia-smi --query-compute-apps=pid,used_memory --format=csv
 ```
 
-Expected: `models-ok`, `ollama-gone`, `env-clean`, `ollama-disabled`, and
-`llama-server` at ≤11 GB. Then open `https://chat.poppylabs.dev`, confirm
-`qwen4-35b` is the default model, send a message and get a streamed reply, and
-confirm `Admin Settings → Connections` lists no Ollama endpoint (delete one by
-hand if a persisted entry survived). Expect one re-login since
-`WEBUI_SECRET_KEY` is new.
+Expected: `models-ok`, `running restarts=0`, `ollama-gone`, `ollama.enable False`,
+`openai.base ['http://llama-router:8080/v1']`, and `llama-server` at ≤11 GB. The
+environment is *not* evidence here — `docker exec openwebui env` showing
+`ENABLE_OLLAMA_API=false` proves only that the variable is set, not that the UI
+obeys it. Then send a message at `https://chat.poppylabs.dev` and get a streamed reply.
 
-- [ ] **Step 4: Confirm idempotency**
+- [ ] **Step 5: Confirm idempotency**
 
 Run: `ansible-playbook coruscant.yml --ask-become-pass | tail -5`
 Expected: `changed=0` (the router is not restarted, the preset is not re-templated).
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add README.md

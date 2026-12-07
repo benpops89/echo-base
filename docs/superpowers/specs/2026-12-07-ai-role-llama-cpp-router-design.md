@@ -183,7 +183,7 @@ They are still checked at the operator gate against the load log, and amending
 | `llama_ctx_size` | `16384`, per the source spec. 32768 is a later experiment after `nvidia-smi` shows headroom. |
 | Preset key names vs pinned build | From the Unsloth mainline command; verified at the gate, amendable there. |
 | Model id in router mode | Preset section name becomes the API model id, so `[qwen4-35b]` serves `qwen4-35b`. Gate checks `/v1/models` **before** Open WebUI is rewired; if the build disagrees, add an explicit router alias then. |
-| Stale Ollama config inside Open WebUI | Env-only is not enough — Open WebUI persists config in its data dir, so removing `OLLAMA_BASE_URL` can leave a dead endpoint. Set `ENABLE_OLLAMA_API=False` alongside the new env, and the gate confirms the admin UI lists no Ollama connection; deleting a stale one by hand is part of the cut-over. |
+| Stale Ollama config inside Open WebUI | Env is not the mechanism. `ENABLE_OLLAMA_API` and `OPENAI_*` are `PersistentConfig` rows in `webui.db`, and once populated the database wins over the environment — this install already has one. So the env values are kept (they make a fresh install correct) and the cut-over includes a one-time reconciliation: admin UI Connections set to `http://llama-router:8080/v1` with the local key, Ollama connection removed/disabled, `qwen4-35b` as default model; `webui.db` read directly to verify `ollama.enable=false` and `openai.api_base_urls`. A persisted config cannot be fixed from Ansible without resetting the whole config table, which is why this is a documented operator step. |
 | `WEBUI_SECRET_KEY` new vs adopted | New value. Rotating off the auto-generated key is the point of managing it in Proton Pass. Cost: one re-login at cut-over; accounts live in the DB and survive. |
 | Fail loudly on a missing secret | A bare `lookup('env', ...)` yields `""` silently, which contradicts the anti-goal, so `openwebui.yml` asserts `openwebui_secret_key | length >= 64` before the container task. One task, local to the service that needs it. |
 | ComfyUI during the gate | May be stopped by hand to free VRAM/RAM for the measurement. Its config is not touched. |
@@ -198,7 +198,9 @@ They are still checked at the operator gate against the load log, and amending
    placement and `nvidia-smi` for the VRAM figure. Fix `presets.ini` here if the build
    disagrees with any key.
 3. `openwebui.yml` recreates Open WebUI against the router; assert the secret is present;
-   set `ENABLE_OLLAMA_API=False`; confirm no Ollama connection in the admin UI.
+   set `ENABLE_OLLAMA_API=False`; then reconcile the persisted config once in the admin
+   UI (Connections → `http://llama-router:8080/v1`, drop Ollama, `qwen4-35b` default),
+   because the database overrides env on this existing install.
 4. `ollama` include is gone; the existing `ollama` container is stopped and removed.
 5. Re-run the playbook; expect no changes.
 
@@ -218,9 +220,10 @@ migration except for its path.
 3. Load log shows the Engram tensor on CPU, not CUDA.
 4. `nvidia-smi` shows the `llama-server` process at ≤11 GB, no shared-memory allocation.
    `free -g` shows the resident set staying within host RAM, no swap thrash.
-5. `chat.poppylabs.dev` loads, `qwen4-35b` is the default model, a streamed reply works,
-   and the admin UI lists no Ollama connection.
-6. `docker ps` has no `ollama`; `docker exec openwebui env` has no `OLLAMA_BASE_URL`.
+5. `chat.poppylabs.dev` loads, `qwen4-35b` is the default model, a streamed reply works;
+   `webui.db` holds `ollama.enable: false` and an `openai.api_base_urls` entry of
+   `http://llama-router:8080/v1`.
+6. `docker ps` has no `ollama` container.
 7. Second playbook run reports `changed=0`.
 
 ## Resolved with the user
