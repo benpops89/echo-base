@@ -1,150 +1,132 @@
-# 🚀 Echo Base
+# Echo Base
 
-**Echo Base** is my Star Wars–themed infrastructure repo, inspired by the Rebel Alliance's hidden base on Hoth. It uses Ansible for configuration management and Terraform/OpenTofu for provisioning infrastructure in my homelab.
+Homelab infrastructure as code, named after the Rebel Alliance's hidden base on
+Hoth. **Ansible** handles configuration management for the hosts; **OpenTofu**
+(with the Terraform-compatible ecosystem) provisions the supporting cloud
+resources. Toolchain versions and task shortcuts live in `mise.toml`.
 
-## 🏗️ Infrastructure
+## Hosts
 
-- **Coruscant** 🖥️ – Storage and AI server (playbook: `coruscant.yml`)
-- **Tungol** 🌐 – VPS for additional services (playbook: `tungol.yml`)
+| Host          | Purpose                     | Playbook       |
+| ------------- | --------------------------- | -------------- |
+| `coruscant`   | Storage and AI server       | `coruscant.yml` |
+| `tungol`      | VPS for additional services | `tungol.yml`   |
 
-## 📁 Structure
+Host addresses and connection details are defined in `inventory/hosts.yml`;
+host-specific values live in `host_vars/`.
 
-- Root-level playbooks – Entry point playbooks for each machine:
-  - `coruscant.yml` – Configures Coruscant (storage/AI server)
-  - `tungol.yml` – Configures Tungol (VPS for services)
-- `roles/` – Reusable Ansible components:
-  - `ai/` 🤖 – AI/ML tools (ComfyUI, Ollama, OpenWebUI)
-  - `automation/` ⚙️ – Workflow automation (Kestra, n8n)
-  - `database/` 🗄️ – Database services (PostgreSQL)
-  - `media/` 🎥 – Media processing (HandBrake, MKV)
-  - `nvidia/` 🎮 – NVIDIA GPU drivers and toolkit
-  - `pkm/` 📚 – Personal knowledge management (Readeck)
-- `inventories/` – Inventory definitions for different environments (home, cloud, etc.)
-- `group_vars/` – Shared configuration across hosts
-- `terraform/` – OpenTofu configurations for provisioning resources:
-  - `modules/ses/` 📧 – SMTP email configuration using AWS SES, integrated with Cloudflare
+## Repository layout
 
-## ⚙️ Setup
+```text
+.
+├── coruscant.yml        # Playbook: storage / AI server
+├── tungol.yml           # Playbook: VPS
+├── ansible.cfg          # Ansible defaults (inventory, roles path, become)
+├── requirements.yml     # Ansible Galaxy roles and collections
+├── inventory/           # Inventory and connection details
+├── host_vars/           # Per-host variables
+├── group_vars/          # Shared variables, including env-backed secret lookups
+├── roles/               # Reusable Ansible roles
+├── terraform/           # OpenTofu configuration and modules
+├── mise.toml            # Tool versions and task shortcuts
+├── prek.toml            # Git hooks: secret scanning, lint, format
+├── fnox.toml            # Secret references resolved from Proton Pass
+└── docs/                # Design and implementation notes
+```
+
+## Roles
+
+| Role         | Purpose                                              |
+| ------------ | ---------------------------------------------------- |
+| `storage`    | ZFS pools and datasets, config-driven per host       |
+| `nvidia`     | NVIDIA drivers and container toolkit                 |
+| `database`   | PostgreSQL, MongoDB, Meilisearch                     |
+| `ai`         | ComfyUI, Ollama, Open WebUI                          |
+| `automation` | Kestra, n8n                                          |
+| `media`      | HandBrake, MKV processing                            |
+| `pkm`        | Readeck                                              |
+| `collab`     | Campfire, Fizzy                                      |
+
+## Infrastructure
+
+OpenTofu configurations live in `terraform/` and use a remote state backend.
+
+| Module          | Purpose                                                            |
+| --------------- | ------------------------------------------------------------------ |
+| `modules/ses/`  | SMTP email via AWS SES, with DNS records managed through Cloudflare |
+
+## Getting started
 
 ### Prerequisites
 
-- [mise](https://mise.jdx.dev/) 🔧 for tool management
-- AWS CLI configured with SSO profile "terraform" ☁️
-- [fnox](https://fnox.jdx.dev/) 🔐 for secret management (configured via `fnox.toml`)
+- [mise](https://mise.jdx.dev/) for toolchain management (OpenTofu, gitleaks,
+  ansible-lint)
+- [fnox](https://fnox.jdx.dev/) with the Proton Pass provider, configured via
+  `fnox.toml`, to inject secrets into your shell on entering the project directory
+- AWS CLI authenticated via the SSO profile `terraform` (exported by `mise.toml`)
+- An Ansible control node on the same network as the managed hosts
 
-### Ansible
-
-Install dependencies:
-
-```bash
-ansible-galaxy install -r requirements.yml
-```
-
-Run playbooks:
+### Setup
 
 ```bash
-# For Coruscant (storage/AI server)
-mise run coruscant
-
-# For Tungol (VPS)
-mise run tungol
+mise install                                # install pinned tool versions
+ansible-galaxy install -r requirements.yml  # install roles and collections
+prek install --hook-type pre-commit         # enable commit checks
+prek install --hook-type pre-push           # enable push checks
 ```
 
-### Terraform/OpenTofu
+### Common tasks
 
-Use mise to install and manage OpenTofu:
+| Command              | Description                                     |
+| -------------------- | ----------------------------------------------- |
+| `mise run coruscant` | Run the `coruscant` playbook (prompts for sudo) |
+| `mise run tungol`    | Run the `tungol` playbook (prompts for sudo)    |
+| `mise run login`     | Authenticate the AWS CLI with the SSO profile   |
+| `mise run init`      | Initialise OpenTofu in `terraform/`             |
+| `mise run plan`      | Plan infrastructure changes                     |
+| `mise run apply`     | Apply infrastructure changes                    |
+
+## Secrets
+
+Secret material is never committed. All credentials live in a Proton Pass vault
+and are pulled in with [fnox](https://fnox.jdx.dev/):
+
+- `fnox.toml` sets `default_provider = "protonpass"` and maps each environment
+  variable to an entry in the Proton Pass vault (for example
+  `CLOUDFLARE_API_TOKEN = { value = "cloudflare/api_token" }`; existing entries
+  still name the provider explicitly, new ones can omit it).
+- When you enter the project directory, fnox resolves those references and exports
+  them as environment variables, so nothing needs to be exported by hand.
+- Ansible reads them through `lookup('env', ...)` templates in
+  `group_vars/all/secrets.yml`; OpenTofu reads the `TF_VAR_*` variables directly.
+  Committed configuration therefore contains references only, never values.
+- `.gitignore` excludes state files, plan files, local overrides, and the
+  Terraform lock information file.
+
+## Checks
+
+Git hooks are managed by [prek](https://prek.j178.dev/) and defined in
+`prek.toml`:
+
+| Hook         | Check                                                    |
+| ------------ | -------------------------------------------------------- |
+| pre-commit   | gitleaks scan of the staged diff                          |
+| pre-commit   | `ansible-playbook --syntax-check` for each playbook       |
+| pre-commit   | `ansible-lint --profile min`                              |
+| pre-commit   | `tofu fmt -check -recursive terraform`                    |
+| pre-push     | gitleaks scan of the full history                         |
+
+Run them across the repository at any time:
 
 ```bash
-mise install
+prek run --all-files
 ```
 
-Authenticate with AWS:
-
-```bash
-mise run login
-```
-
-Initialize Terraform:
-
-```bash
-mise run init
-```
-
-Plan changes:
-
-```bash
-mise run plan
-```
-
-Apply changes:
-
-```bash
-mise run apply
-```
-
-Run playbooks:
-
-```bash
-# For Coruscant (storage/AI server)
-mise run coruscant
-
-# For Tungol (VPS)
-mise run tungol
-```
-
-### Terraform/OpenTofu
-
-Use mise to install and manage OpenTofu:
-
-```bash
-mise install
-```
-
-Authenticate with AWS:
-
-```bash
-mise run login
-```
-
-Initialize Terraform:
-
-```bash
-mise run init
-```
-
-Plan changes:
-
-```bash
-mise run plan
-```
-
-Apply changes:
-
-```bash
-mise run apply
-```
-
-### 🔐 Secret scanning
-
-Secrets are scanned with [gitleaks](https://github.com/gitleaks/gitleaks) via
-[prek](https://prek.j178.dev/) git hooks (`prek.toml`):
-
-- **pre-commit** – scans the staged diff, blocks the commit on a finding
-- **pre-push** – scans the full history, blocks the push on a finding
-
-```bash
-mise install          # installs gitleaks
-prek install --hook-type pre-commit
-prek install --hook-type pre-push
-
-prek run --all-files  # run manually
-gitleaks git --redact .   # audit the entire history
-```
-
-Rules live in `.gitleaks.toml`; the default ruleset is extended with a
+Secret scanning uses [gitleaks](https://github.com/gitleaks/gitleaks). Rules live
+in `.gitleaks.toml`, which extends the default ruleset with a
 `cloudflare-api-token` rule covering the space-separated Caddy form
-(`cloudflare <token>`), which upstream does not match.
+(`cloudflare <token>`) that upstream does not match. To audit the entire history:
 
-> ⚠️ The Cloudflare token committed in `5b86c4c` / `92c01e7` / `f64f3bb` is
-> still present in git history and must be rotated. The pre-push hook fails
-> until that history is rewritten.
+```bash
+gitleaks git --redact .
+```
