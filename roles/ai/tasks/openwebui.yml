@@ -1,4 +1,13 @@
 ---
+- name: Assert the Open WebUI secret key is present
+  ansible.builtin.assert:
+    that:
+      - openwebui_secret_key | length >= 64
+    fail_msg: >-
+      OPENWEBUI_SECRET_KEY is missing or too short (got
+      {{ openwebui_secret_key | length }} chars). Add the API Token field on
+      the openwebui item in the System vault and export it before running.
+
 - name: Create folder to store data
   ansible.builtin.file:
     path: "{{ ansible_facts['env']['HOME'] }}/docker/openwebui"
@@ -13,7 +22,11 @@
     volumes:
       - "{{ ansible_facts['env']['HOME'] }}/docker/openwebui:/app/backend/data"
     env:
-      OLLAMA_BASE_URL: http://ollama:11434
+      OPENAI_API_BASE_URL: http://llama-router:8080/v1
+      OPENAI_API_KEY: sk-local-no-key-needed
+      DEFAULT_MODELS: qwen4-35b
+      ENABLE_OLLAMA_API: "false"
+      WEBUI_SECRET_KEY: "{{ openwebui_secret_key }}"
     networks:
       - name: "{{ docker_network_name }}"
       - name: caddy
