@@ -28,4 +28,4 @@ TF_VAR_cloudflare_zone_id= { provider = "protonpass", value = "terraform/cloudfl
 TF_VAR_cloudflare_api_token= { provider = "protonpass", value = "terraform/cloudflare_api_token" }
 TF_VAR_cloudflare_r2_token= { provider = "protonpass", value = "terraform/cloudflare_r2_token" }
 TF_VAR_cloudflare_r2_account_id= { provider = "protonpass", value = "terraform/cloudflare_r2_account_id" }
-OPENWEBUI_SECRET_KEY= { provider = "protonpass", value = "openwebui/API Token" }
+OPENWEBUI_SECRET_KEY= { provider = "protonpass", value = "openwebui/API Key" }
