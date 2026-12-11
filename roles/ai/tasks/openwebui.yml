@@ -39,7 +39,9 @@
       # Web search: Exa for results, Firecrawl for reading the pages it finds.
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: exa
-      WEB_SEARCH_RESULT_COUNT: "5"
+      # 3 rather than 5: each result is a whole page through Firecrawl, and
+      # five of them overflow the router's context on their own.
+      WEB_SEARCH_RESULT_COUNT: "3"
       EXA_API_KEY: "{{ exa_api_key }}"
       CONTENT_EXTRACTION_ENGINE: firecrawl
       FIRECRAWL_API_KEY: "{{ firecrawl_api_key }}"

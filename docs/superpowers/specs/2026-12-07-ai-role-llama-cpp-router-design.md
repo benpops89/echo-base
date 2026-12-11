@@ -180,7 +180,7 @@ They are still checked at the operator gate against the load log, and amending
 
 | Question | Decision |
 | --- | --- |
-| `llama_ctx_size` | `16384`, per the source spec. 32768 is a later experiment after `nvidia-smi` shows headroom. |
+| `llama_ctx_size` | `32768`. The card is 16 GB rather than the 12 GB assumed, and 16384 context used only 3.8 GB; 32768 is now the value, chosen after web search pushed a request past 16k tokens. |
 | Preset key names vs pinned build | From the Unsloth mainline command; verified at the gate, amendable there. |
 | Model id in router mode | Preset section name becomes the API model id, so `[qwen4-35b]` serves `qwen4-35b`. Gate checks `/v1/models` **before** Open WebUI is rewired; if the build disagrees, add an explicit router alias then. |
 | Stale Ollama config inside Open WebUI | Settled twice. First by a one-time admin-UI reconciliation, because `ENABLE_OLLAMA_API`/`OPENAI_*` are `PersistentConfig` rows in `webui.db` and the database wins over the environment. Then properly: `ENABLE_PERSISTENT_CONFIG=false` makes the environment authoritative on every start, so the whole configuration lives in Ansible. Cost: settings changed in the admin UI no longer survive a restart. |

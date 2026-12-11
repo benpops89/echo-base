@@ -18,4 +18,6 @@ llama_router_data_root: "{{ docker_data_root }}/llama-router"
 # over the ai network; 8080 on the host is taken by the UniFi controller.
 llama_router_host_port: 8081
 llama_model: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL"
-llama_ctx_size: 16384
+# 32768 fits comfortably: 16384 used 3.8 GB of a 16 GB card, and web search
+# results (whole pages) regularly add 20k+ tokens to a request.
+llama_ctx_size: 32768
