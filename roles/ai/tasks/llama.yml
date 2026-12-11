@@ -59,7 +59,7 @@
           - - gpu
     ipc_mode: host
     published_ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:{{ llama_router_host_port }}:8080"
     volumes:
       - "{{ llama_router_data_root }}/cache:/root/.cache/llama.cpp"
       - "{{ llama_router_data_root }}/config:/config:ro"

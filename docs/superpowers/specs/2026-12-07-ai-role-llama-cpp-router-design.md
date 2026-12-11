@@ -20,7 +20,7 @@ Ollama is retired in the same change. Open WebUI stays, rewired onto the router.
 ## Goals
 
 - `llama-router` container serving `qwen4-35b` over `http://llama-router:8080/v1`,
-  GPU-passthrough via `device_requests`, `ipc_mode: host`, `127.0.0.1:8080` on the host.
+  GPU-passthrough via `device_requests`, `ipc_mode: host`, `127.0.0.1:8081` on the host.
 - Model configuration lives in a templated `presets.ini` (router mode, `--models-max 1`),
   not in CLI flags, so models are added by editing one file.
 - Weights and the HF cache live on the SSD pool dataset, not in `$HOME`.
@@ -122,7 +122,7 @@ rollback that git history already provides.
 - `command`: `["--models-preset", "/config/presets.ini", "--models-max", "1", "--host", "0.0.0.0", "--port", "8080"]`
 - `device_requests`: `driver: nvidia`, `count: -1`, `capabilities: [["gpu"]]`
 - `ipc_mode: host`
-- `published_ports`: `127.0.0.1:8080:8080` (loopback only; the UI reaches it over `ai` net)
+- `published_ports`: `127.0.0.1:8081:8080` (loopback only; the UI reaches it over `ai` net)
 - `volumes`: `{{ llama_router_data_root }}/cache:/root/.cache/llama.cpp`, `{{ llama_router_data_root }}/config:/config:ro`
 - `networks`: `{{ docker_network_name }}`
 - `restart_policy: always`
@@ -193,7 +193,7 @@ They are still checked at the operator gate against the load log, and amending
 
 1. `llama.yml` preflights that `/ssdpool/docker` is really a ZFS mountpoint, creates
    `{{ llama_router_data_root }}/{cache,config}`, templates `presets.ini`, starts the router.
-2. Operator gate, in this order: `curl 127.0.0.1:8080/v1/models` (id is `qwen4-35b`),
+2. Operator gate, in this order: `curl 127.0.0.1:8081/v1/models` (id is `qwen4-35b`),
    one completion to force the load, then read the load log for `per_layer_token_embd`
    placement and `nvidia-smi` for the VRAM figure. Fix `presets.ini` here if the build
    disagrees with any key.
@@ -214,7 +214,7 @@ migration except for its path.
 
 ## Verification
 
-1. `curl -s http://127.0.0.1:8080/v1/models` → 200, lists `qwen4-35b`.
+1. `curl -s http://127.0.0.1:8081/v1/models` → 200, lists `qwen4-35b`.
 2. One chat completion succeeds (this triggers the ~36 GB download; expect it to take
    a while and confirm disk headroom on `ssdpool` first).
 3. Load log shows the Engram tensor on CPU, not CUDA.

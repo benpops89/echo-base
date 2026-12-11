@@ -17,7 +17,7 @@
 - Dataset `ssdpool/docker`, ZFS properties `compression: zstd`, `atime: "off"`.
 - Image: `ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3` (build `b13043`, 2026-12-07). Keep the tag in the string.
 - Model `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL`; `llama_ctx_size: 16384`; preset section name `qwen4-35b` (it is the API model id).
-- Router CLI is exactly `--models-preset /config/presets.ini --models-max 1 --host 0.0.0.0 --port 8080`; GPU via `device_requests` (`driver: nvidia`, `count: -1`, `capabilities: [["gpu"]]`) and `ipc_mode: host`; published on `127.0.0.1:8080` only.
+- Router CLI is exactly `--models-preset /config/presets.ini --models-max 1 --host 0.0.0.0 --port 8080`; GPU via `device_requests` (`driver: nvidia`, `count: -1`, `capabilities: [["gpu"]]`) and `ipc_mode: host`; published on `127.0.0.1:8081` only.
 - Open WebUI env: `OPENAI_API_BASE_URL=http://llama-router:8080/v1`, `OPENAI_API_KEY=sk-local-no-key-needed`, `DEFAULT_MODELS=qwen4-35b`, `ENABLE_OLLAMA_API=false`, `WEBUI_SECRET_KEY={{ openwebui_secret_key }}`. `OLLAMA_BASE_URL` is removed. Caddy labels unchanged. These are `PersistentConfig` values in Open WebUI, so on this existing install they seed nothing and Task 7 Step 3 reconciles the database by hand; the env is what makes a *fresh* install correct.
 - Secret: `openwebui_secret_key: "{{ lookup('env', 'OPENWEBUI_SECRET_KEY') }}"` in `group_vars/all/secrets.yml`; `fnox.toml` reference `openwebui/API Token`; `openwebui.yml` asserts `| length >= 64` before starting the container.
 - Preserve repo conventions: `include_tasks` per service from `tasks/main.yml`, `defaults/main.yml` for versions and paths, `meta/main.yml` untouched, every task named.
@@ -181,7 +181,7 @@ git commit -m "feat(ai): add llama.cpp router defaults"
           - - gpu
     ipc_mode: host
     published_ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8080"  # host port is a var: llama_router_host_port
     volumes:
       - "{{ llama_router_data_root }}/cache:/root/.cache/llama.cpp"
       - "{{ llama_router_data_root }}/config:/config:ro"
@@ -294,7 +294,7 @@ a host that has never been provisioned, run the full playbook once first.
 - [ ] **Step 3: Check the router is healthy and the model id is right**
 
 ```bash
-curl -s http://127.0.0.1:8080/v1/models
+curl -s http://127.0.0.1:8081/v1/models
 ```
 
 Expected: HTTP 200 and a JSON `data` array containing an `id` of exactly
@@ -307,7 +307,7 @@ depends on this exact string.
 The first request downloads ~36 GB into the cache; allow several minutes.
 
 ```bash
-curl -s http://127.0.0.1:8080/v1/chat/completions \
+curl -s http://127.0.0.1:8081/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"qwen4-35b","messages":[{"role":"user","content":"Say OK."}],"max_tokens":16}'
 ```
@@ -552,7 +552,7 @@ must contain `http://llama-router:8080/v1`.
 - [ ] **Step 4: Verify the acceptance list**
 
 ```bash
-curl -s http://127.0.0.1:8080/v1/models | grep -q '"id":"qwen4-35b"' && echo models-ok
+curl -s http://127.0.0.1:8081/v1/models | grep -q '"id":"qwen4-35b"' && echo models-ok
 docker inspect --format '{{.State.Status}} restarts={{.RestartCount}}' llama-router
 docker ps --format '{{.Names}}' | grep -x ollama && echo "FAIL: ollama still running" || echo ollama-gone
 docker exec openwebui python3 -c "import sqlite3,json;d=json.loads(sqlite3.connect('/app/backend/data/webui.db').execute('select data from config order by id desc limit 1').fetchone()[0]);print('ollama.enable',d['ollama']['enable']);print('openai.base',d['openai']['api_base_urls'])"
