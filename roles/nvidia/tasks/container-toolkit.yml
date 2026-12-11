@@ -8,26 +8,38 @@
   become: true
 
 - name: Add NVIDIA Container Toolkit repo
-  ansible.builtin.apt_repository:
-    repo: "deb https://nvidia.github.io/libnvidia-container/stable/deb/$(ARCH) /"
+  ansible.builtin.deb822_repository:
+    name: nvidia-container-toolkit
+    types: [deb]
+    uris: https://nvidia.github.io/libnvidia-container/stable/deb/$(ARCH)/
+    suites: ["/"]
+    signed_by: /etc/apt/trusted.gpg.d/nvidia-container-toolkit.asc
     state: present
-    filename: nvidia-container-toolkit
+  become: true
+
+- name: Remove the legacy one-line container toolkit repository file
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/nvidia-container-toolkit.list
+    state: absent
+  become: true
 
 - name: Update APT package list
   ansible.builtin.apt:
-    update_cache: yes
+    update_cache: true
   become: true
 
 - name: Install NVIDIA Container Toolkit
   ansible.builtin.apt:
     name:
       - nvidia-container-toolkit
+  become: true
 
 - name: Configure Docker with NVIDIA runtime
-  template:
+  ansible.builtin.template:
     src: daemon.json.j2
     dest: /etc/docker/daemon.json
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
+  become: true
   notify: Restart Docker

@@ -5,34 +5,54 @@
     dest: /etc/apt/sources.list
     owner: root
     group: root
-    mode: 0644
+    mode: "0644"
+  become: true
 
 - name: Install required kernel headers
   ansible.builtin.apt:
     name: "linux-headers-{{ ansible_facts['kernel'] }}"
     state: present
+  become: true
 
 - name: Ensure keyrings directory exists
   ansible.builtin.file:
     path: /etc/apt/keyrings/
     state: directory
     mode: "0755"
+  become: true
+
+- name: Install python3-debian for the deb822 repository module
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  become: true
 
 - name: Download NVIDIA GPG key
   ansible.builtin.get_url:
     url: https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/3bf863cc.pub
     dest: /etc/apt/trusted.gpg.d/nvidia.asc
     mode: "0644"
+  become: true
 
 - name: Add NVIDIA apt repository
-  ansible.builtin.apt_repository:
-    repo: "deb https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/ /"
+  ansible.builtin.deb822_repository:
+    name: nvidia
+    types: [deb]
+    uris: https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/
+    suites: ["/"]
+    signed_by: /etc/apt/trusted.gpg.d/nvidia.asc
     state: present
-    filename: nvidia
+  become: true
+
+- name: Remove the legacy one-line NVIDIA repository file
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/nvidia.list
+    state: absent
+  become: true
 
 - name: Update APT package list
   ansible.builtin.apt:
-    update_cache: yes
+    update_cache: true
   become: true
 
 - name: Install NVIDIA driver with cuda support
@@ -42,9 +62,10 @@
       - cuda
       - nvidia-settings
     state: present
+  become: true
 
 - name: Install NVIDIA Container Toolkit
-  include_tasks: "container-toolkit.yml"
+  ansible.builtin.include_tasks: "container-toolkit.yml"
 # - name: Reboot the system
 #   reboot:
 #     msg: "Rebooting after NVIDIA driver installation"
