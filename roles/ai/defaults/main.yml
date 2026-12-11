@@ -1,6 +1,10 @@
 ---
 docker_network_name: ai
 
+# Open WebUI. Must be >= 0.10.0: webui.db is at alembic revision 42e2978c7933,
+# which older images cannot read (they crash-loop on "no such column: config.id").
+openwebui_version: 0.10.2
+
 # Container data that needs fast disk lives on the SSD pool (ssdpool, mirror
 # vdevs) rather than in $HOME. Services carve out a directory per container.
 docker_data_root: /ssdpool/docker

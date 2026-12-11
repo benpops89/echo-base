@@ -6,7 +6,7 @@
 
 **Architecture:** A new `roles/ai/tasks/llama.yml` creates `/ssdpool/docker/llama-router/{cache,config}`, templates a router-mode `presets.ini`, and runs `llama-router` with `device_requests` GPU passthrough and `ipc_mode: host`. `openwebui.yml` is rewired to the router's OpenAI-compatible endpoint, then `ollama.yml` is deleted. Work is one PR applied in gated stages: router up and verified, then the frontend cut over, then Ollama removed.
 
-**Tech Stack:** Ansible (`community.docker.docker_container`), ZFS datasets, Docker with NVIDIA Container Toolkit, llama.cpp `server-cuda` build `b13043`, Open WebUI 0.6.9, fnox + Proton Pass for secrets.
+**Tech Stack:** Ansible (`community.docker.docker_container`), ZFS datasets, Docker with NVIDIA Container Toolkit, llama.cpp `server-cuda` build `b13043`, Open WebUI 0.10.2, fnox + Proton Pass for secrets.
 
 **Spec:** `docs/superpowers/specs/2026-12-07-ai-role-llama-cpp-router-design.md`
 
@@ -398,7 +398,7 @@ API keys — on item `openwebui` in the `System` vault. Do not generate or commi
 - name: Run the OpenWebUI docker container
   community.docker.docker_container:
     name: openwebui
-    image: ghcr.io/open-webui/open-webui:0.6.9
+    image: ghcr.io/open-webui/open-webui:0.10.2
     state: started
     restart_policy: always
     volumes:
