@@ -1,0 +1,11 @@
+---
+# One-shot migration step: the llama.cpp router replaced Ollama, so the old
+# container is retired here rather than by hand. Its data directory
+# (~/docker/ollama) is deliberately left on disk so a revert is cheap.
+#
+# This file and its include in tasks/main.yml are deleted once a run has
+# reported the container gone -- the removal has then happened everywhere.
+- name: Remove the retired Ollama container
+  community.docker.docker_container:
+    name: ollama
+    state: absent
