@@ -19,7 +19,10 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
+    owner: root
+    group: root
     mode: "0755"
+  become: true
   loop:
     - "{{ llama_router_data_root }}/cache"
     - "{{ llama_router_data_root }}/config"
@@ -28,7 +31,10 @@
   ansible.builtin.template:
     src: presets.ini.j2
     dest: "{{ llama_router_data_root }}/config/presets.ini"
+    owner: root
+    group: root
     mode: "0644"
+  become: true
   notify: Restart llama-router
 
 - name: Run the llama.cpp router container

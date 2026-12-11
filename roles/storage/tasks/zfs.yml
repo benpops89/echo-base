@@ -5,6 +5,7 @@
       zpool create -f {{ item.name }}
       {%- for vdev in item.vdevs %} {{ vdev.type | default('') }} {{ vdev.members | join(' ') }}{% endfor %}
     creates: /{{ item.name }}
+  become: true
   loop: "{{ storage_zfs_pools }}"
   tags: ['storage', 'storage-zfs']
 
@@ -13,6 +14,7 @@
     name: "{{ item.name }}"
     state: present
     extra_zfs_properties: "{{ item.extra_zfs_properties | default({}) }}"
+  become: true
   loop: "{{ storage_zfs_datasets }}"
   tags: ['storage', 'storage-zfs']
 

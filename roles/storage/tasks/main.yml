@@ -6,6 +6,7 @@
       - linux-headers-generic
     state: present
     update_cache: true
+  become: true
   tags: ['storage', 'storage-packages']
 
 - name: Setup ZFS pools and datasets
