@@ -232,12 +232,16 @@ Router mode reads presets only at startup, so a preset change needs a restart.
 
 - [ ] **Step 4: Add the include to `roles/ai/tasks/main.yml`**
 
-Insert before the OpenWebUI include. `tags` propagates to the tasks inside the
-include, which is what lets Task 4 run just the router.
+Insert before the OpenWebUI include. Tags on a *dynamic* `include_tasks` are not
+inherited by the tasks inside it, so `apply` is what makes `--tags llama` run the
+file's tasks; the include's own `tags` is what makes it run at all under a filter.
 
 ```yaml
 - name: Include llama.cpp Router Tasks
-  include_tasks: llama.yml
+  ansible.builtin.include_tasks:
+    file: llama.yml
+    apply:
+      tags: ['llama']
   tags: ['llama']
 ```
 
@@ -418,11 +422,15 @@ API keys — on item `openwebui` in the `System` vault. Do not generate or commi
 - [ ] **Step 4: Verify parsing and that the secret fails loudly**
 
 Add `tags: ['openwebui']` to the OpenWebUI include in `roles/ai/tasks/main.yml`
-so the secret check can be exercised on its own:
+so the secret check can be exercised on its own. Use `apply`, not a bare tag on the
+include — dynamic includes do not pass tags down:
 
 ```yaml
 - name: Include OpenWebUI Tasks
-  include_tasks: openwebui.yml
+  ansible.builtin.include_tasks:
+    file: openwebui.yml
+    apply:
+      tags: ['openwebui']
   tags: ['openwebui']
 ```
 

@@ -6,11 +6,17 @@
     state: present
 
 - name: Include llama.cpp Router Tasks
-  ansible.builtin.include_tasks: llama.yml
+  ansible.builtin.include_tasks:
+    file: llama.yml
+    apply:
+      tags: ['llama']
   tags: ['llama']
 
 - name: Include OpenWebUI Tasks
-  ansible.builtin.include_tasks: openwebui.yml
+  ansible.builtin.include_tasks:
+    file: openwebui.yml
+    apply:
+      tags: ['openwebui']
   tags: ['openwebui']
 
 - name: Include ComfyUI Tasks
