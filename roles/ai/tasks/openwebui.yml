@@ -5,8 +5,9 @@
       - openwebui_secret_key | length >= 64
     fail_msg: >-
       OPENWEBUI_SECRET_KEY is missing or too short (got
-      {{ openwebui_secret_key | length }} chars). Add the API Token field on
-      the openwebui item in the System vault and export it before running.
+      {{ openwebui_secret_key | length }} chars). Add the API Key field on the
+      openwebui item in the System vault, then run the playbook via
+      `fnox exec -- ...` or export OPENWEBUI_SECRET_KEY first.
 
 - name: Create folder to store data
   ansible.builtin.file:
