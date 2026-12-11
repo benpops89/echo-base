@@ -1,16 +1,23 @@
 # llama.cpp router-mode presets. The section name is the API model id.
 #
-# The memory split: attention layers plus the q8_0 KV cache stay in VRAM
-# (<= 10.5 GB), while the ~11.5 GB N-gram Engram table (per_layer_token_embd)
-# and the routed MoE experts (cpu-moe) stay in system RAM. `lazy-mode off`
-# keeps the Engram resident instead of paging it from SSD per token.
+# The memory split: attention layers plus the q8_0 KV cache stay in VRAM,
+# while the ~11.5 GB N-gram Engram table (per_layer_token_embd) stays in system
+# RAM. `lazy-mode off` keeps that table resident instead of paging it from SSD
+# per token. Routed MoE experts sit in RAM by default (`cpu-moe`); see
+# llama_cpu_moe_all / llama_n_cpu_moe in defaults to place some on the GPU.
 version = 1
 
 [qwen4-35b]
 hf = {{ llama_model }}
 ctx-size = {{ llama_ctx_size }}
 n-gpu-layers = 99
+{% if llama_cpu_moe_all | bool -%}
 cpu-moe = 1
+{% else -%}
+n-cpu-moe = {{ llama_n_cpu_moe }}
+{% endif -%}
+batch-size = {{ llama_batch_size }}
+ubatch-size = {{ llama_ubatch_size }}
 load-mode = mmap
 lazy-mode = off
 override-tensor = per_layer_token_embd=CPU
@@ -18,9 +25,11 @@ cache-type-k = q8_0
 cache-type-v = q8_0
 flash-attn = 1
 jinja = 1
+{% if llama_no_mmproj | bool -%}
 no-mmproj = 1
+{% endif -%}
 spec-type = draft-mtp
-spec-draft-n-max = 1
+spec-draft-n-max = {{ llama_spec_draft_n_max }}
 temp = 1.0
 top-p = 0.95
 top-k = 20
