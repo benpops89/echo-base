@@ -21,10 +21,3 @@
 
 - name: Include ComfyUI Tasks
   ansible.builtin.include_tasks: comfyui.yml
-
-- name: Include one-shot Ollama removal Tasks
-  ansible.builtin.include_tasks:
-    file: remove-ollama.yml
-    apply:
-      tags: ['remove-ollama']
-  tags: ['remove-ollama']
