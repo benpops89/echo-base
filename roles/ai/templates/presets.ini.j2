@@ -27,6 +27,11 @@ flash-attn = 1
 jinja = 1
 {% if llama_no_mmproj | bool -%}
 no-mmproj = 1
+{% else -%}
+image-max-tokens = {{ llama_image_max_tokens }}
+{% endif -%}
+{% if not llama_thinking | bool -%}
+chat-template-kwargs = {"enable_thinking": false}
 {% endif -%}
 spec-type = draft-mtp
 spec-draft-n-max = {{ llama_spec_draft_n_max }}

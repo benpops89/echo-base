@@ -31,12 +31,24 @@ llama_n_cpu_moe: 0
 llama_batch_size: 8192
 llama_ubatch_size: 4096
 
+# Default thinking behaviour. `true` keeps Qwen4's reasoning on, which is what
+# makes it good at agentic work; `false` makes every request non-thinking
+# (measured: 0.45s vs 1.09s for a one-line answer). Individual requests can
+# still ask for reasoning via `reasoning_effort` (none/low/high/xhigh), which
+# Open WebUI exposes per chat as "Reasoning Effort".
+llama_thinking: true
+
 # Speculative decoding depth. 1 was chosen because experts spill to CPU;
 # Unsloth's Qwen4 default is 2 once they do not.
 llama_spec_draft_n_max: 1
 
 # Set to false to load the vision projector (multimodal input, ~1 GB VRAM).
 llama_no_mmproj: false
+
+# Image encoder budget. The model supports 4096; llama.cpp caps it at 2116 by
+# default, which downscales dense images (slides, photos of text).
+llama_image_max_tokens: 4096
+
 # 32768 fits comfortably: 16384 used 3.8 GB of a 16 GB card, and web search
 # results (whole pages) regularly add 20k+ tokens to a request.
 llama_ctx_size: 65536
