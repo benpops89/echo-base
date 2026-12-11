@@ -180,13 +180,14 @@ They are still checked at the operator gate against the load log, and amending
 
 | Question | Decision |
 | --- | --- |
-| `llama_ctx_size` | `32768`. The card is 16 GB rather than the 12 GB assumed, and 16384 context used only 3.8 GB; 32768 is now the value, chosen after web search pushed a request past 16k tokens. |
+| `llama_ctx_size` | `65536`. The card is 16 GB rather than the 12 GB assumed; measured cost is ~1.4 GB per doubling of q8_0 KV. |
 | Preset key names vs pinned build | From the Unsloth mainline command; verified at the gate, amendable there. |
 | Model id in router mode | Preset section name becomes the API model id, so `[qwen4-35b]` serves `qwen4-35b`. Gate checks `/v1/models` **before** Open WebUI is rewired; if the build disagrees, add an explicit router alias then. |
 | Stale Ollama config inside Open WebUI | Settled twice. First by a one-time admin-UI reconciliation, because `ENABLE_OLLAMA_API`/`OPENAI_*` are `PersistentConfig` rows in `webui.db` and the database wins over the environment. Then properly: `ENABLE_PERSISTENT_CONFIG=false` makes the environment authoritative on every start, so the whole configuration lives in Ansible. Cost: settings changed in the admin UI no longer survive a restart. |
 | `WEBUI_SECRET_KEY` new vs adopted | New value. Rotating off the auto-generated key is the point of managing it in Proton Pass. Cost: one re-login at cut-over; accounts live in the DB and survive. |
 | Fail loudly on a missing secret | A bare `lookup('env', ...)` yields `""` silently, which contradicts the anti-goal, so `openwebui.yml` asserts `openwebui_secret_key | length >= 64` before the container task. One task, local to the service that needs it. |
 | ComfyUI during the gate | May be stopped by hand to free VRAM/RAM for the measurement. Its config is not touched. |
+| Tuned on hardware (2026-12-11) | 8 424-token prompt, 160-token generation, measured on the live host: `batch-size 8192` / `ubatch-size 4096` took prompt eval from 149 tok/s (2048/512) to 813 tok/s; ubatch 8192 reached 941 but cost 3.3 GB for 14%. Experts moved to GPU via `n-cpu-moe` failed to allocate compute buffers below ~28 layers on CPU and bought only 29→33 tok/s, so they stay in RAM. MTP depth 2 measured no gain (29.97 vs 29.75), so depth stays 1. Vision enabled: ~750 MB, verified answering an image request. Final: 10 335 MiB of 16 380, prompt eval 813 tok/s, generation 29.7 tok/s. |
 | Preset change → restart | Router mode reads presets at startup only, so the `presets.ini` template notifies a `Restart llama-router` handler. Without it a later model addition would silently not take effect. |
 
 ### Open WebUI settings ownership

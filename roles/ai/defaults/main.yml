@@ -28,15 +28,15 @@ llama_n_cpu_moe: 0
 
 # Prompt ingestion. Web search sends 20-30k-token prompts; larger batches
 # process them faster at the cost of transient VRAM.
-llama_batch_size: 2048
-llama_ubatch_size: 512
+llama_batch_size: 8192
+llama_ubatch_size: 4096
 
 # Speculative decoding depth. 1 was chosen because experts spill to CPU;
 # Unsloth's Qwen4 default is 2 once they do not.
 llama_spec_draft_n_max: 1
 
 # Set to false to load the vision projector (multimodal input, ~1 GB VRAM).
-llama_no_mmproj: true
+llama_no_mmproj: false
 # 32768 fits comfortably: 16384 used 3.8 GB of a 16 GB card, and web search
 # results (whole pages) regularly add 20k+ tokens to a request.
-llama_ctx_size: 32768
+llama_ctx_size: 65536
