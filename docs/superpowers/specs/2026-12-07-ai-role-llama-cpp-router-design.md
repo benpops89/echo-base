@@ -123,7 +123,7 @@ rollback that git history already provides.
 - `device_requests`: `driver: nvidia`, `count: -1`, `capabilities: [["gpu"]]`
 - `ipc_mode: host`
 - `published_ports`: `127.0.0.1:8081:8080` (loopback only; the UI reaches it over `ai` net)
-- `volumes`: `{{ llama_router_data_root }}/cache:/root/.cache/llama.cpp`, `{{ llama_router_data_root }}/config:/config:ro`
+- `volumes`: `{{ llama_router_data_root }}/cache:/root/.cache`, `{{ llama_router_data_root }}/config:/config:ro`
 - `networks`: `{{ docker_network_name }}`
 - `restart_policy: always`
 

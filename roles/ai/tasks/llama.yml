@@ -58,10 +58,15 @@
         capabilities:
           - - gpu
     ipc_mode: host
+    env:
+      HF_HOME: /root/.cache/huggingface
     published_ports:
       - "127.0.0.1:{{ llama_router_host_port }}:8080"
     volumes:
-      - "{{ llama_router_data_root }}/cache:/root/.cache/llama.cpp"
+      # The whole cache dir, not just llama.cpp's: --hf-repo downloads into
+      # ~/.cache/huggingface, and anything not mounted here lands in the
+      # container's writable layer on the root filesystem.
+      - "{{ llama_router_data_root }}/cache:/root/.cache"
       - "{{ llama_router_data_root }}/config:/config:ro"
     networks:
       - name: "{{ docker_network_name }}"
