@@ -183,11 +183,30 @@ They are still checked at the operator gate against the load log, and amending
 | `llama_ctx_size` | `16384`, per the source spec. 32768 is a later experiment after `nvidia-smi` shows headroom. |
 | Preset key names vs pinned build | From the Unsloth mainline command; verified at the gate, amendable there. |
 | Model id in router mode | Preset section name becomes the API model id, so `[qwen4-35b]` serves `qwen4-35b`. Gate checks `/v1/models` **before** Open WebUI is rewired; if the build disagrees, add an explicit router alias then. |
-| Stale Ollama config inside Open WebUI | Env is not the mechanism. `ENABLE_OLLAMA_API` and `OPENAI_*` are `PersistentConfig` rows in `webui.db`, and once populated the database wins over the environment — this install already has one. So the env values are kept (they make a fresh install correct) and the cut-over includes a one-time reconciliation: admin UI Connections set to `http://llama-router:8080/v1` with the local key, Ollama connection removed/disabled, `qwen4-35b` as default model; `webui.db` read directly to verify `ollama.enable=false` and `openai.api_base_urls`. A persisted config cannot be fixed from Ansible without resetting the whole config table, which is why this is a documented operator step. |
+| Stale Ollama config inside Open WebUI | Settled twice. First by a one-time admin-UI reconciliation, because `ENABLE_OLLAMA_API`/`OPENAI_*` are `PersistentConfig` rows in `webui.db` and the database wins over the environment. Then properly: `ENABLE_PERSISTENT_CONFIG=false` makes the environment authoritative on every start, so the whole configuration lives in Ansible. Cost: settings changed in the admin UI no longer survive a restart. |
 | `WEBUI_SECRET_KEY` new vs adopted | New value. Rotating off the auto-generated key is the point of managing it in Proton Pass. Cost: one re-login at cut-over; accounts live in the DB and survive. |
 | Fail loudly on a missing secret | A bare `lookup('env', ...)` yields `""` silently, which contradicts the anti-goal, so `openwebui.yml` asserts `openwebui_secret_key | length >= 64` before the container task. One task, local to the service that needs it. |
 | ComfyUI during the gate | May be stopped by hand to free VRAM/RAM for the measurement. Its config is not touched. |
 | Preset change → restart | Router mode reads presets at startup only, so the `presets.ini` template notifies a `Restart llama-router` handler. Without it a later model addition would silently not take effect. |
+
+### Open WebUI settings ownership
+
+`ENABLE_PERSISTENT_CONFIG=false` makes the container environment authoritative instead of
+seeding `webui.db` once. Everything below is therefore in `roles/ai/tasks/openwebui.yml`,
+and the UI is read-only in effect — an admin change is lost on the next restart.
+
+| Setting | Value |
+| --- | --- |
+| `WEBUI_SECRET_KEY` | from Proton Pass (`openwebui/API Key`) |
+| `OPENAI_API_BASE_URL` / `OPENAI_API_KEY` | `http://llama-router:8080/v1` / `sk-local-no-key-needed` |
+| `DEFAULT_MODELS` | `qwen4-35b` |
+| `ENABLE_OLLAMA_API` | `false` |
+| `ENABLE_WEB_SEARCH`, `WEB_SEARCH_ENGINE`, `WEB_SEARCH_RESULT_COUNT` | `true`, `exa`, `5` |
+| `EXA_API_KEY` | from Proton Pass (`exa/API Key`) |
+| `CONTENT_EXTRACTION_ENGINE`, `FIRECRAWL_API_KEY` | `firecrawl`, from Proton Pass (`firecrawl/API Key`) |
+
+Reasoning needs no setting: llama.cpp returns `reasoning_content` on the OpenAI-compatible
+response and Open WebUI 0.10.x renders it as a reasoning block on the assistant message.
 
 ### Sequence
 
@@ -197,10 +216,9 @@ They are still checked at the operator gate against the load log, and amending
    one completion to force the load, then read the load log for `per_layer_token_embd`
    placement and `nvidia-smi` for the VRAM figure. Fix `presets.ini` here if the build
    disagrees with any key.
-3. `openwebui.yml` recreates Open WebUI against the router; assert the secret is present;
-   set `ENABLE_OLLAMA_API=False`; then reconcile the persisted config once in the admin
-   UI (Connections → `http://llama-router:8080/v1`, drop Ollama, `qwen4-35b` default),
-   because the database overrides env on this existing install.
+3. `openwebui.yml` recreates Open WebUI against the router; assert the secret and API keys
+   are present; `ENABLE_PERSISTENT_CONFIG=false` makes the env authoritative, so no manual
+   reconciliation is needed.
 4. `ollama` include is gone; the existing `ollama` container is stopped and removed.
 5. Re-run the playbook; expect no changes.
 

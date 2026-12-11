@@ -1,13 +1,16 @@
 ---
-- name: Assert the Open WebUI secret key is present
+- name: Assert the Open WebUI settings are present
   ansible.builtin.assert:
     that:
       - openwebui_secret_key | length >= 64
+      - exa_api_key | length > 0
+      - firecrawl_api_key | length > 0
     fail_msg: >-
-      OPENWEBUI_SECRET_KEY is missing or too short (got
-      {{ openwebui_secret_key | length }} chars). Add the API Key field on the
-      openwebui item in the System vault, then run the playbook via
-      `fnox exec -- ...` or export OPENWEBUI_SECRET_KEY first.
+      Missing settings: WEBUI_SECRET_KEY={{ openwebui_secret_key | length }} chars,
+      EXA_API_KEY={{ exa_api_key | length }} chars,
+      FIRECRAWL_API_KEY={{ firecrawl_api_key | length }} chars. Add the API Key
+      field on the openwebui, exa and firecrawl items in the System vault, then
+      run the playbook via `fnox exec -- ...`.
 
 - name: Create folder to store data
   ansible.builtin.file:
@@ -23,14 +26,23 @@
     volumes:
       - "{{ ansible_facts['env']['HOME'] }}/docker/openwebui:/app/backend/data"
     env:
-      # These are PersistentConfig values in Open WebUI: once webui.db has a row,
-      # the environment is ignored. They make a *fresh* install correct; the
-      # existing install is reconciled by hand (see the plan's cut-over step).
+      # Ansible owns Open WebUI's settings. Without this, the environment only
+      # seeds webui.db on first boot and the database wins afterwards; with it
+      # off, these values are authoritative on every start. Cost: changes made
+      # in the admin UI do not survive a restart.
+      ENABLE_PERSISTENT_CONFIG: "false"
+      WEBUI_SECRET_KEY: "{{ openwebui_secret_key }}"
       OPENAI_API_BASE_URL: http://llama-router:8080/v1
       OPENAI_API_KEY: sk-local-no-key-needed
       DEFAULT_MODELS: qwen4-35b
       ENABLE_OLLAMA_API: "false"
-      WEBUI_SECRET_KEY: "{{ openwebui_secret_key }}"
+      # Web search: Exa for results, Firecrawl for reading the pages it finds.
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: exa
+      WEB_SEARCH_RESULT_COUNT: "5"
+      EXA_API_KEY: "{{ exa_api_key }}"
+      CONTENT_EXTRACTION_ENGINE: firecrawl
+      FIRECRAWL_API_KEY: "{{ firecrawl_api_key }}"
     networks:
       - name: "{{ docker_network_name }}"
       - name: caddy
