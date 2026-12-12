@@ -40,12 +40,34 @@ host-specific values live in `host_vars/`.
 | ------------ | ---------------------------------------------------- |
 | `storage`    | ZFS pools and datasets, config-driven per host       |
 | `nvidia`     | NVIDIA drivers and container toolkit                 |
+| `docker`     | Docker networks, data directories, the caddy label contract |
+| `caddy`      | caddy-docker-proxy: HTTPS ingress for every site     |
 | `database`   | PostgreSQL, MongoDB, Meilisearch                     |
 | `ai`         | llama.cpp router (Qwen4-35B-A3B), Open WebUI         |
 | `automation` | Kestra, Echo                                         |
 | `media`      | HandBrake, MKV processing                            |
 | `pkm`        | Readeck                                              |
 | `collab`     | Fizzy                                                |
+| `jellyfin`   | Jellyfin media server                                |
+| `unifi`      | UniFi network controller                             |
+| `migrate`    | One-off container data migration (never in `coruscant.yml`) |
+
+## Container data
+
+Every managed container keeps its state on a ZFS pool, never in `$HOME`:
+
+- `docker_data_root` (`/ssdpool/docker`) — databases, application state, model caches.
+- `media_data_root` (`/hddpool`) — one dataset per media tool (`makemkv`,
+  `handbrake`), plus the `media/` library that Jellyfin serves read-only.
+
+`docker_data_root`, `media_data_root` and `docker_legacy_root` live in
+`group_vars/all/main.yml`. `migrate-data.yml` (`mise run migrate`) moved the container
+data onto those roots; it is a one-off, requires `-e migrate_confirm=yes`, and is
+deliberately not imported by `coruscant.yml`.
+
+Web-facing roles combine their own `caddy.*` labels with `caddy_common_labels` from
+`group_vars/all/main.yml`, which is the only place the Cloudflare DNS challenge is
+defined. No role carries the token, and none writes caddy labels by hand.
 
 ## Infrastructure
 
