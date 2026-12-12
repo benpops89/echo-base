@@ -24,7 +24,6 @@
       READECK_SERVER_HOST: 0.0.0.0
       READECK_LOG_FORMAT: text
     networks:
-      - name: database
-      - name: pkm
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(readeck_caddy_labels) }}"

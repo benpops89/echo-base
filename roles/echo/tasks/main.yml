@@ -9,6 +9,6 @@
     state: started
     restart_policy: always
     networks:
-      - name: automation
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(echo_caddy_labels) }}"

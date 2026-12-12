@@ -28,6 +28,6 @@
         capabilities:
           - [gpu]
     networks:
-      - name: media
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(handbrake_caddy_labels) }}"

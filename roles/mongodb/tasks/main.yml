@@ -24,7 +24,7 @@
       MONGO_INITDB_ROOT_PASSWORD: "{{ mongo_initdb_root_password }}"
 
     networks:
-      - name: database
+      - name: app
     # Loopback only: every consumer (unifi) is on a Docker network and
     # reaches mongodb:27017, so publishing on 0.0.0.0 was exposure with no user.
     ports:

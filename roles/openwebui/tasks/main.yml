@@ -57,6 +57,6 @@
       CONTENT_EXTRACTION_ENGINE: firecrawl
       FIRECRAWL_API_KEY: "{{ firecrawl_api_key }}"
     networks:
-      - name: ai
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(openwebui_caddy_labels) }}"

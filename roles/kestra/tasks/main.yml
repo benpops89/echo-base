@@ -34,6 +34,6 @@
           tutorialFlows:
             enabled: "false"
     networks:
-      - name: automation
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(kestra_caddy_labels) }}"

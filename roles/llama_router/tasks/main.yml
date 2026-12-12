@@ -77,4 +77,4 @@
       - "{{ llama_router_data_root }}/cache:/root/.cache"
       - "{{ llama_router_data_root }}/config:/config:ro"
     networks:
-      - name: ai
+      - name: app

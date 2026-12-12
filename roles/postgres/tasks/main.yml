@@ -26,7 +26,7 @@
       POSTGRES_PASSWORD: "{{ postgres_password }}"
 
     networks:
-      - name: database
+      - name: app
     ports:
       - "5432:5432"
 - name: Install required python module

@@ -48,4 +48,4 @@
       - "{{ jellyfin_media_root }}/movies:/data/movies:ro"
       - "{{ jellyfin_media_root }}/tvshows:/data/tvshows:ro"
     networks:
-      - name: caddy
+      - name: app

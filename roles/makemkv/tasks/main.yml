@@ -29,6 +29,6 @@
       - "{{ media_data_root }}/makemkv/config:/config:rw"
       - "{{ media_data_root }}/makemkv/output:/output:rw"
     networks:
-      - name: media
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(makemkv_caddy_labels) }}"

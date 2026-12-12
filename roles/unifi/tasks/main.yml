@@ -67,8 +67,7 @@
     volumes:
       - "{{ unifi_data_path }}/config:/config"
     networks:
-      # database so `mongodb` resolves without changing the database role's
-      # networks; caddy for the UI site.
+      # app so `mongodb` resolves; caddy for the UI site.
+      - name: app
       - name: caddy
-      - name: database
     labels: "{{ caddy_common_labels | combine(unifi_caddy_labels) }}"

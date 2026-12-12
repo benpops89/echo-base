@@ -31,6 +31,6 @@
       JOB_CONCURRENCY: "1"
 
     networks:
-      - name: collab
+      - name: app
       - name: caddy
     labels: "{{ caddy_common_labels | combine(fizzy_caddy_labels) }}"
