@@ -20,6 +20,8 @@
   loop: "{{ retire_net_members.results }}"
   loop_control:
     label: "{{ item.item }}"
+  # A dry run has not removed the containers yet, so `compute` still has members.
+  when: not ansible_check_mode
 
 - name: Remove the orphan networks
   community.docker.docker_network:

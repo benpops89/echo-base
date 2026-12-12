@@ -34,3 +34,5 @@
   loop: "{{ retire_gone.results }}"
   loop_control:
     label: "{{ item.item }}"
+  # Under --check nothing is actually removed, so this can only hold afterwards.
+  when: not ansible_check_mode
