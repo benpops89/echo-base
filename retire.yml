@@ -1,0 +1,9 @@
+---
+# One-shot: deletes the containers nothing manages, then what only they used.
+# Deliberately NOT imported by coruscant.yml, and deleted again in stage 2 once it
+# has run — the commit that adds it is the record of what went and why.
+- name: Retire the unmanaged containers
+  hosts: coruscant
+  gather_facts: false
+  roles:
+    - retire
