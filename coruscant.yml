@@ -59,7 +59,8 @@
     - caddy
     - postgres
     - mongodb
-    - ai
+    - llama_router
+    - openwebui
     - automation
     - media
     - pkm

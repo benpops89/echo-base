@@ -1,0 +1,5 @@
+---
+- name: Restart llama-router
+  ansible.builtin.command:
+    cmd: docker restart llama-router
+  changed_when: true

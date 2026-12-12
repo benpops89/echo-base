@@ -1,0 +1,45 @@
+---
+- name: Create the openwebui data directory
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ docker_data_root }}/openwebui"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['openwebui']
+
+
+- name: Run the OpenWebUI docker container
+  tags: ['openwebui']
+  community.docker.docker_container:
+    name: openwebui
+    image: "ghcr.io/open-webui/open-webui:{{ openwebui_version }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ docker_data_root }}/openwebui:/app/backend/data"
+    env:
+      # Ansible owns Open WebUI's settings. Without this, the environment only
+      # seeds webui.db on first boot and the database wins afterwards; with it
+      # off, these values are authoritative on every start. Cost: changes made
+      # in the admin UI do not survive a restart.
+      ENABLE_PERSISTENT_CONFIG: "false"
+      WEBUI_SECRET_KEY: "{{ openwebui_secret_key }}"
+      OPENAI_API_BASE_URL: http://llama-router:8080/v1
+      OPENAI_API_KEY: sk-local-no-key-needed
+      DEFAULT_MODELS: qwen4-35b
+      ENABLE_OLLAMA_API: "false"
+      # Web search: Exa for results, Firecrawl for reading the pages it finds.
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: exa
+      # 3 rather than 5: each result is a whole page through Firecrawl, and
+      # five of them overflow the router's context on their own.
+      WEB_SEARCH_RESULT_COUNT: "3"
+      EXA_API_KEY: "{{ exa_api_key }}"
+      CONTENT_EXTRACTION_ENGINE: firecrawl
+      FIRECRAWL_API_KEY: "{{ firecrawl_api_key }}"
+    networks:
+      - name: ai
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(openwebui_caddy_labels) }}"

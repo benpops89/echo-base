@@ -1,0 +1,6 @@
+---
+openwebui_version: 0.10.2
+
+openwebui_caddy_labels:
+  caddy: chat.poppylabs.dev
+  caddy.reverse_proxy: openwebui:8080
