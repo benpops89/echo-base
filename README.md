@@ -36,21 +36,40 @@ host-specific values live in `host_vars/`.
 
 ## Roles
 
-| Role         | Purpose                                              |
+| Role | Purpose |
 | ------------ | ---------------------------------------------------- |
 | `storage`    | ZFS pools and datasets, config-driven per host       |
 | `nvidia`     | NVIDIA drivers and container toolkit                 |
-| `docker`     | Docker networks, data directories, the caddy label contract |
+| `docker`     | Networks, data directories, the caddy label contract |
 | `caddy`      | caddy-docker-proxy: HTTPS ingress for every site     |
-| `database`   | PostgreSQL, MongoDB                                  |
-| `ai`         | llama.cpp router (Qwen4-35B-A3B), Open WebUI         |
-| `automation` | Kestra, Echo                                         |
-| `media`      | HandBrake, MKV processing                            |
-| `pkm`        | Readeck                                              |
-| `collab`     | Fizzy                                                |
+| `postgres`   | PostgreSQL, and the schemas every tool asks for      |
+| `mongodb`    | MongoDB, and the schemas every tool asks for         |
+| `llama_router` | llama.cpp router (Qwen4-35B-A3B)                   |
+| `openwebui`  | Open WebUI chat                                      |
+| `kestra`     | Kestra orchestration                                 |
+| `echo`       | Echo                                                 |
+| `makemkv`    | MakeMKV                                              |
+| `handbrake`  | HandBrake transcoding                                |
+| `readeck`    | Readeck read-later                                   |
+| `fizzy`      | Fizzy issue tracking                                 |
 | `jellyfin`   | Jellyfin media server                                |
 | `unifi`      | UniFi network controller                             |
 | `migrate`    | One-off container data migration (never in `coruscant.yml`) |
+
+One role per tool, each tagged with its own name, so
+
+```bash
+mise run coruscant -- --tags readeck
+```
+
+converges one service. Host concerns (`storage`, `nvidia`) and the one-shot
+`migrate` are the exceptions: they are not tools and are not tagged per service.
+
+Two networks: `app` for every tool, and `caddy` for the proxy plus the eight
+services it publishes. Databases are declared where the database lives — a tool
+that needs one adds itself to `roles/postgres/defaults/main.yml` or
+`roles/mongodb/defaults/main.yml`, because a role cannot register a schema with
+another role at play time.
 
 ## Container data
 
