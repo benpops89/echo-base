@@ -1,0 +1,61 @@
+---
+# config/ is 1000:911, not 1000:1000 — that is the group the live controller uses.
+# Getting it wrong makes the controller unable to write its own state, which
+# presents as a login failure rather than a permissions one.
+- name: Create the unifi data directories
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ item.path }}"
+    docker_dir_owner: "1000"
+    docker_dir_group: "{{ item.group }}"
+  loop:
+    - { path: "{{ unifi_data_path }}", group: "1000" }
+    - { path: "{{ unifi_data_path }}/config", group: "911" }
+
+- name: Count the controller's stored state
+  ansible.builtin.command:
+    cmd: find {{ unifi_data_path }}/config -mindepth 1 -maxdepth 1
+  register: unifi_data_entries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse to start the controller on empty data
+  ansible.builtin.assert:
+    that:
+      - unifi_data_entries.stdout_lines | default([]) | length > 0 or (unifi_allow_empty_data | bool)
+    fail_msg: >-
+      {{ unifi_data_path }}/config is empty. The controller's site, devices and
+      admin account live there; starting empty means re-adopting your whole
+      network. Run the migration first, or set unifi_allow_empty_data=true on a
+      host with no history.
+
+- name: Run the unifi container
+  community.docker.docker_container:
+    name: unifi
+    image: "{{ unifi_image }}"
+    state: started
+    restart_policy: always
+    env:
+      PUID: "1000"
+      GUID: "1000"
+      TZ: Europe/London
+      MONGO_USER: unifi
+      MONGO_PASS: "{{ unifi_mongodb_password }}"
+      MONGO_HOST: mongodb
+      MONGO_PORT: "27017"
+      MONGO_DBNAME: unifi
+    published_ports:
+      - "8080:8080"
+      - "3478:3478/udp"
+      - "10001:10001/udp"
+    volumes:
+      - "{{ unifi_data_path }}/config:/config"
+    networks:
+      # database so `mongodb` resolves without changing the database role's
+      # networks; caddy for the UI site.
+      - name: caddy
+      - name: database
+    labels: "{{ caddy_common_labels | combine(unifi_caddy_labels) }}"

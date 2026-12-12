@@ -1,0 +1,17 @@
+---
+unifi_image: linuxserver/unifi-network-application:9.0.114
+unifi_data_path: "{{ docker_data_root }}/unifi"
+
+# The controller's site, its devices and the admin account live in
+# unifi_data_path/config. Converging against an empty one means re-adopting the
+# entire network, so this refuses.
+unifi_allow_empty_data: false
+
+# Not a plain host:port upstream: the controller serves its UI over TLS on 8443 and
+# Caddy talks to it without verifying that certificate. The empty value on
+# tls_insecure_skip_verify is what the live container carries.
+unifi_caddy_labels:
+  caddy: unifi.poppylabs.dev
+  caddy.reverse_proxy: "https://unifi:8443"
+  caddy.reverse_proxy.transport: http
+  caddy.reverse_proxy.transport.tls_insecure_skip_verify: ""
