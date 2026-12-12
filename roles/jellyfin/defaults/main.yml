@@ -1,0 +1,8 @@
+---
+jellyfin_image: lscr.io/linuxserver/jellyfin:10.10.3
+jellyfin_data_path: "{{ docker_data_root }}/jellyfin"
+jellyfin_media_root: "{{ media_data_root }}/media"
+
+# The library, the users and every watch position live in jellyfin_data_path.
+# A converge against an empty one is a silent factory reset, so this refuses.
+jellyfin_allow_empty_data: false

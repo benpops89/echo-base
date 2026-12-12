@@ -1,0 +1,47 @@
+---
+- name: Create the jellyfin data directory
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ jellyfin_data_path }}"
+    docker_dir_owner: "1000"
+    docker_dir_group: "1000"
+
+- name: Count jellyfin's stored configuration
+  ansible.builtin.command:
+    cmd: find {{ jellyfin_data_path }} -mindepth 1 -maxdepth 1
+  register: jellyfin_data_entries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse to start jellyfin on empty data
+  ansible.builtin.assert:
+    that:
+      - jellyfin_data_entries.stdout_lines | default([]) | length > 0 or (jellyfin_allow_empty_data | bool)
+    fail_msg: >-
+      {{ jellyfin_data_path }} is empty. The library, the users and every watch
+      position live there. Run the migration first, or set
+      jellyfin_allow_empty_data=true on a host with no history.
+
+- name: Run the jellyfin container
+  community.docker.docker_container:
+    name: jellyfin
+    image: "{{ jellyfin_image }}"
+    state: started
+    restart_policy: always
+    env:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/London
+    published_ports:
+      - "8096:8096"
+    volumes:
+      - "{{ jellyfin_data_path }}:/config"
+      # Read-only: Jellyfin only reads the library, and a bad metadata scan should
+      # not be able to write to 126 GB of film.
+      - "{{ jellyfin_media_root }}/movies:/data/movies:ro"
+      - "{{ jellyfin_media_root }}/tvshows:/data/tvshows:ro"
+    networks:
+      - name: caddy

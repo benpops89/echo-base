@@ -45,3 +45,13 @@ storage_zfs_datasets:
       compression: "off"
       recordsize: 1M
       atime: "off"
+  # The media library: Jellyfin's three datasets. They exist on the host and were
+  # created out of band; declaring them changes nothing today and recreates them on
+  # a rebuild. The children inherit the parent's properties.
+  - name: hddpool/media
+    extra_zfs_properties:
+      compression: "off"
+      recordsize: 1M
+      atime: "off"
+  - name: hddpool/media/movies
+  - name: hddpool/media/tvshows
