@@ -1,0 +1,30 @@
+---
+- name: Create the readeck data directory
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ docker_data_root }}/readeck/data"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['readeck']
+
+- name: Run the READECK docker container
+  tags: ['readeck']
+  community.docker.docker_container:
+    name: readeck
+    image: "codeberg.org/readeck/readeck:{{ readeck_version }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ docker_data_root }}/readeck/data:/readeck"
+    env:
+      READECK_DATABASE_SOURCE: "postgres://readeck:{{ readeck_db_password }}@postgres:5432/readeck"
+      READECK_LOG_LEVEL: info
+      READECK_SERVER_HOST: 0.0.0.0
+      READECK_LOG_FORMAT: text
+    networks:
+      - name: database
+      - name: pkm
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(readeck_caddy_labels) }}"

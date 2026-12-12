@@ -1,0 +1,6 @@
+---
+readeck_version: 0.21.2
+
+readeck_caddy_labels:
+  caddy: read.poppylabs.dev
+  caddy.reverse_proxy: readeck:8000
