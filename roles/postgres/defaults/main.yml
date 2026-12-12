@@ -1,0 +1,15 @@
+---
+postgres_version: 0.8.1-pg18-trixie
+
+# The standing convention: a tool that needs a database edits this file, never its
+# own role. A role cannot register a database with another role at play time, which
+# is the same reason caddy_common_labels lives in group_vars.
+postgres_users:
+  - name: readeck
+    password: "{{ readeck_db_password }}"
+
+postgres_databases:
+  - name: readeck
+    owner: readeck
+    comment: Database for readeck
+    encoding: UTF-8

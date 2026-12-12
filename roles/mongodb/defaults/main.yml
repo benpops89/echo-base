@@ -1,0 +1,19 @@
+---
+mongodb_version: 8.2.4
+
+# See roles/postgres/defaults: the database declarations live with the database.
+mongodb_users:
+  # Unifi's controller user. It arrived with a mongorestore
+  # --restoreDbUsersAndRoles from the retired standalone mongo-unifi container in
+  # Feb 2026, which is why the repo never knew about it. The roles are read from
+  # the live user, not guessed: mongodb_user rewrites them on state: present, so a
+  # narrower list would reduce a working controller.
+  - name: unifi
+    password: "{{ unifi_mongodb_password }}"
+    roles:
+      - db: unifi
+        role: dbOwner
+      - db: unifi_audit
+        role: dbOwner
+      - db: unifi_stat
+        role: dbOwner

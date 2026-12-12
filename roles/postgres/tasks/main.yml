@@ -1,0 +1,72 @@
+---
+# import_role, not include_role: tags on an include_role are NOT inherited by the
+# included task (and `apply:` is rejected outright for include_role on ansible-core
+# 2.22 — "conflicting action statements"). A static import does inherit them, so
+# `--tags postgres` creates the directory as well as the container.
+- name: Create the postgres data directory
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ docker_data_root }}/postgres/data"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['postgres']
+
+- name: Run the Postgres docker container
+  tags: ['postgres']
+  community.docker.docker_container:
+    name: postgres
+    image: "pgvector/pgvector:{{ postgres_version }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ docker_data_root }}/postgres/data:/var/lib/postgresql"
+    env:
+      POSTGRES_PASSWORD: "{{ postgres_password }}"
+
+    networks:
+      - name: database
+    ports:
+      - "5432:5432"
+- name: Install required python module
+  tags: ['postgres']
+  ansible.builtin.pip:
+    name: psycopg[binary]>=3.1.8
+    extra_args: --break-system-packages
+
+# Create required users and credentials
+- name: Create databases users
+  tags: ['postgres']
+  community.postgresql.postgresql_user:
+    name: "{{ item.name }}"
+    password: "{{ item.password }}"
+    login_host: 127.0.0.1
+    login_user: postgres
+    login_password: "{{ postgres_password }}"
+  loop: "{{ postgres_users }}"
+
+# Create required databases
+- name: Create databases
+  tags: ['postgres']
+  community.postgresql.postgresql_db:
+    name: "{{ item.name }}"
+    owner: "{{ item.owner }}"
+    comment: "{{ item.comment }}"
+    encoding: "{{ item.encoding }}"
+    login_host: 127.0.0.1
+    login_user: postgres
+    login_password: "{{ postgres_password }}"
+  loop: "{{ postgres_databases }}"
+
+# Enable extensions
+- name: Ensure specific extensions are enabled
+  tags: ['postgres']
+  community.postgresql.postgresql_ext:
+    login_db: "{{ item.0.name }}"
+    name: "{{ item.1 }}"
+    login_user: postgres
+    login_password: "{{ postgres_password }}"
+    login_host: "127.0.0.1"
+    state: present
+  loop: "{{ postgres_databases | subelements('extensions', skip_missing=True) }}"

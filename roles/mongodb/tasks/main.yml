@@ -1,0 +1,68 @@
+---
+- name: Create the mongodb data directory
+  tags: ['mongodb']
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ docker_data_root }}/mongodb/data"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['mongodb']
+
+- name: Run the MongoDB docker container
+  tags: ['mongodb']
+  community.docker.docker_container:
+    name: mongodb
+    image: "mongo:{{ mongodb_version }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ docker_data_root }}/mongodb/data:/data/db"
+    env:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: "{{ mongo_initdb_root_password }}"
+
+    networks:
+      - name: database
+    # Loopback only: every consumer (unifi) is on a Docker network and
+    # reaches mongodb:27017, so publishing on 0.0.0.0 was exposure with no user.
+    ports:
+      - "127.0.0.1:27017:27017"
+
+- name: Install required python module
+  tags: ['mongodb']
+  ansible.builtin.pip:
+    name: pymongo
+    extra_args: --break-system-packages
+
+# mongodb_user with state: present REWRITES an existing user's password and roles,
+# so a secret that resolves to empty does not fail quietly — it silently replaces a
+# live password with ''. Every run here goes through `fnox exec --` and this assert
+# is what makes a missing entry loud instead of destructive.
+- name: Assert every mongo user has a password before touching them
+  tags: ['mongodb']
+  ansible.builtin.assert:
+    that:
+      - item.password | default('') | length > 0
+    fail_msg: >-
+      {{ item.name }}'s password resolves to empty, and setting it would rewrite the
+      live user with an empty password. Add it to Proton Pass, reference it from
+      fnox.toml, and run the playbook via `fnox exec -- ...`.
+  loop: "{{ mongodb_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+# Create required users and credentials
+- name: Create databases users
+  tags: ['mongodb']
+  community.mongodb.mongodb_user:
+    login_user: admin
+    login_password: "{{ mongo_initdb_root_password }}"
+    database: admin
+    name: "{{ item.name }}"
+    password: "{{ item.password }}"
+    roles: "{{ item.roles }}"
+    state: present
+  loop: "{{ mongodb_users }}"
