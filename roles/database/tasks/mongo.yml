@@ -24,8 +24,10 @@
 
     networks:
       - name: "{{ docker_network_name }}"
+    # Loopback only: every consumer (unifi, librechat) is on a Docker network and
+    # reaches mongodb:27017, so publishing on 0.0.0.0 was exposure with no user.
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
 
 - name: Install required python module
   ansible.builtin.pip:
