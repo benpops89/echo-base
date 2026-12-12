@@ -6,8 +6,10 @@
 #
 # The loop variable is `docker_dir`, not `item`: callers loop this include too
 # (unifi creates two directories with different groups), and two tasks looping over
-# `item` shadow each other.
-- name: "Create {{ docker_dir }}"
+# `item` shadow each other. The task name is deliberately static — templating it
+# with the loop variable makes Ansible try to render it before the loop binds, which
+# fails outright under --check.
+- name: Create the data directory
   ansible.builtin.file:
     path: "{{ docker_dir }}"
     state: directory

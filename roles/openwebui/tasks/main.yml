@@ -10,6 +10,23 @@
   tags: ['openwebui']
 
 
+# Restored: the split's first cut replaced this with the directory import, because
+# it was the first task in the file. It is the check that refuses to deploy Open
+# WebUI without a real secret and search keys.
+- name: Assert the Open WebUI settings are present
+  tags: ['openwebui']
+  ansible.builtin.assert:
+    that:
+      - openwebui_secret_key | length >= 64
+      - exa_api_key | length > 0
+      - firecrawl_api_key | length > 0
+    fail_msg: >-
+      Missing settings: WEBUI_SECRET_KEY={{ openwebui_secret_key | length }} chars,
+      EXA_API_KEY={{ exa_api_key | length }} chars,
+      FIRECRAWL_API_KEY={{ firecrawl_api_key | length }} chars. Add the API Key
+      field on the openwebui, exa and firecrawl items in the System vault, then
+      run the playbook via `fnox exec -- ...`.
+
 - name: Run the OpenWebUI docker container
   tags: ['openwebui']
   community.docker.docker_container:

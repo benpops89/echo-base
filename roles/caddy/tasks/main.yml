@@ -1,20 +1,22 @@
 ---
 - name: Create the caddy data directories
-  ansible.builtin.include_role:
+  ansible.builtin.import_role:
     name: docker
     tasks_from: directory
   vars:
-    docker_dir_path: "{{ item }}"
+    # A list, not a loop: import_role cannot take a loop, and the base role loops.
+    docker_dir_paths:
+      - "{{ caddy_data_path }}/data"
+      - "{{ caddy_data_path }}/config"
     docker_dir_owner: "1000"
     docker_dir_group: "1000"
-  loop:
-    - "{{ caddy_data_path }}/data"
-    - "{{ caddy_data_path }}/config"
+  tags: ['caddy']
 
 # Refusing an empty data directory is what stops this role from silently replacing
 # a proxy that owns ten certificates with a fresh one that owns none. Proof it
 # works: on an unmigrated host the converge fails here, on purpose.
 - name: Count caddy's stored data
+  tags: ['caddy']
   ansible.builtin.command:
     cmd: find {{ caddy_data_path }}/data -mindepth 1
   register: caddy_data_entries
@@ -23,6 +25,7 @@
   check_mode: false
 
 - name: Refuse to start caddy on empty data
+  tags: ['caddy']
   ansible.builtin.assert:
     that:
       - caddy_data_entries.stdout_lines | default([]) | length > 0 or (caddy_allow_empty_data | bool)
@@ -33,6 +36,7 @@
       with no history.
 
 - name: Run the caddy container
+  tags: ['caddy']
   community.docker.docker_container:
     name: caddy
     image: "{{ caddy_image }}"

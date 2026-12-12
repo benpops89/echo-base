@@ -2,21 +2,30 @@
 # config/ is 1000:911, not 1000:1000 — that is the group the live controller uses.
 # Getting it wrong makes the controller unable to write its own state, which
 # presents as a login failure rather than a permissions one.
-- name: Create the unifi data directories
-  ansible.builtin.include_role:
+# Two imports, not one loop: import_role cannot take a loop, and these directories
+# have different groups (911 is what the live controller uses).
+- name: Create the unifi data directory
+  ansible.builtin.import_role:
     name: docker
     tasks_from: directory
   vars:
-    docker_dir_path: "{{ unifi_dir.path }}"
+    docker_dir_path: "{{ unifi_data_path }}"
     docker_dir_owner: "1000"
-    docker_dir_group: "{{ unifi_dir.group }}"
-  loop_control:
-    loop_var: unifi_dir
-  loop:
-    - { path: "{{ unifi_data_path }}", group: "1000" }
-    - { path: "{{ unifi_data_path }}/config", group: "911" }
+    docker_dir_group: "1000"
+  tags: ['unifi']
+
+- name: Create the unifi config directory
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ unifi_data_path }}/config"
+    docker_dir_owner: "1000"
+    docker_dir_group: "911"
+  tags: ['unifi']
 
 - name: Count the controller's stored state
+  tags: ['unifi']
   ansible.builtin.command:
     cmd: find {{ unifi_data_path }}/config -mindepth 1 -maxdepth 1
   register: unifi_data_entries
@@ -25,6 +34,7 @@
   check_mode: false
 
 - name: Refuse to start the controller on empty data
+  tags: ['unifi']
   ansible.builtin.assert:
     that:
       - unifi_data_entries.stdout_lines | default([]) | length > 0 or (unifi_allow_empty_data | bool)
@@ -35,6 +45,7 @@
       host with no history.
 
 - name: Run the unifi container
+  tags: ['unifi']
   community.docker.docker_container:
     name: unifi
     image: "{{ unifi_image }}"
