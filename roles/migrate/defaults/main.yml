@@ -18,12 +18,6 @@ docker_migrations:
     paths:
       - legacy: "{{ docker_legacy_root }}/mongodb/data"
         target: "{{ docker_data_root }}/mongodb/data"
-  - name: meilisearch
-    uid: "0"
-    gid: "0"
-    paths:
-      - legacy: "{{ docker_legacy_root }}/meilisearch/data"
-        target: "{{ docker_data_root }}/meilisearch/data"
   - name: openwebui
     uid: "0"
     gid: "0"
@@ -104,9 +98,9 @@ migrate_min_free_hdd_gib: 200
 # migrate_cleanup_stale is true.
 migrate_stale_paths:
   - "{{ docker_legacy_root }}/ollama"      # 162 GB, replaced by llama.cpp
-  - "{{ docker_legacy_root }}/comfyui"     # dead
   - "{{ docker_legacy_root }}/mongo"       # superseded by mongodb/
   - "{{ docker_legacy_root }}/fizzy.bkp"
   - "{{ docker_legacy_root }}/n8n"         # retired after the migration
   - "{{ docker_data_root }}/n8n"           # the copy the migration made for it
   - "{{ docker_data_root }}/campfire"      # retired after the migration
+  - "{{ docker_data_root }}/meilisearch"   # retired with librechat

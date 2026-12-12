@@ -24,7 +24,7 @@
 
     networks:
       - name: "{{ docker_network_name }}"
-    # Loopback only: every consumer (unifi, librechat) is on a Docker network and
+    # Loopback only: every consumer (unifi) is on a Docker network and
     # reaches mongodb:27017, so publishing on 0.0.0.0 was exposure with no user.
     ports:
       - "127.0.0.1:27017:27017"

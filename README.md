@@ -42,7 +42,7 @@ host-specific values live in `host_vars/`.
 | `nvidia`     | NVIDIA drivers and container toolkit                 |
 | `docker`     | Docker networks, data directories, the caddy label contract |
 | `caddy`      | caddy-docker-proxy: HTTPS ingress for every site     |
-| `database`   | PostgreSQL, MongoDB, Meilisearch                     |
+| `database`   | PostgreSQL, MongoDB                                  |
 | `ai`         | llama.cpp router (Qwen4-35B-A3B), Open WebUI         |
 | `automation` | Kestra, Echo                                         |
 | `media`      | HandBrake, MKV processing                            |

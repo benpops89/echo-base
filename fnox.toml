@@ -9,11 +9,8 @@ CLOUDFLARE_API_TOKEN= { provider = "protonpass", value = "cloudflare/api_token" 
 POSTGRES_PASSWORD= { provider = "protonpass", value = "postgres/password" }
 KESTRA_DB_PASSWORD= { provider = "protonpass", value = "postgres/kestra_password" }
 READECK_DB_PASSWORD= { provider = "protonpass", value = "postgres/readeck_password" }
-LIBRECHAT_DB_PASSWORD= { provider = "protonpass", value = "postgres/librechat_password" }
 MONGO_INITDB_ROOT_PASSWORD= { provider = "protonpass", value = "mongo/password" }
-LIBRECHAT_MONGODB_PASSWORD= { provider = "protonpass", value = "mongo/librechat_password" }
 UNIFI_MONGODB_PASSWORD= { provider = "protonpass", value = "mongo/unifi_password" }
-MEILI_MASTER_KEY= { provider = "protonpass", value = "meili/master_key" }
 FIZZY_API_BASE_URL= { provider = "protonpass", value = "fizzy/API_BASE_URL" }
 FIZZY_API_TOKEN= { provider = "protonpass", value = "fizzy/API_TOKEN" }
 

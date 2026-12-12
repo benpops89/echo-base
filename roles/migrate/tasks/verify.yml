@@ -120,12 +120,13 @@
   check_mode: false
   no_log: true
 
-- name: Assert the librechat database is still there
+- name: Assert unifi's databases are still there
   ansible.builtin.assert:
     that:
-      - "'librechat' in migrate_mongo_names.stdout"
+      - "'unifi' in migrate_mongo_names.stdout"
+      - "'unifi_audit' in migrate_mongo_names.stdout"
     fail_msg: >-
-      mongodb has no librechat database; it lists {{ migrate_mongo_names.stdout }}
+      mongodb has no unifi databases; it lists {{ migrate_mongo_names.stdout }}
       (trimmed). An empty cluster lists admin,config,local.
     quiet: true
 
