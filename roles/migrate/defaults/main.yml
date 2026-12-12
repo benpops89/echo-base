@@ -68,6 +68,27 @@ docker_migrations:
         target: "{{ media_data_root }}/handbrake/config"
       - legacy: "{{ docker_legacy_root }}/handbrake/output"
         target: "{{ media_data_root }}/handbrake/output"
+  # The three day-to-day services. Every target here is also a bind source in its
+  # role, because verify.yml asserts each container mounts the path it was
+  # migrated to.
+  - name: caddy
+    uid: "1000"
+    gid: "1000"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/caddy"
+        target: "{{ docker_data_root }}/caddy/data"
+  - name: jellyfin
+    uid: "1000"
+    gid: "1000"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/jellyfin"
+        target: "{{ docker_data_root }}/jellyfin"
+  - name: unifi
+    uid: "1000"
+    gid: "911"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/unifi/config"
+        target: "{{ docker_data_root }}/unifi/config"
 
 # Services selected for this run. Empty means all of them; set it to migrate one,
 # e.g. -e '{"migrate_services": ["postgres"]}'.
