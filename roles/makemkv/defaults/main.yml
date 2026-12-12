@@ -1,0 +1,6 @@
+---
+makemkv_version: v25.10.1
+
+makemkv_caddy_labels:
+  caddy: mkv.poppylabs.dev
+  caddy.reverse_proxy: makemkv:5800

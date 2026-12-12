@@ -1,0 +1,6 @@
+---
+handbrake_version: 110x
+
+handbrake_caddy_labels:
+  caddy: handbrake.poppylabs.dev
+  caddy.reverse_proxy: handbrake:5800

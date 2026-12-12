@@ -1,0 +1,33 @@
+---
+- name: Create the handbrake data directories
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_paths:
+      - "{{ media_data_root }}/handbrake/config"
+      - "{{ media_data_root }}/handbrake/output"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['handbrake']
+
+- name: Run the Handbrake docker container
+  tags: ['handbrake']
+  community.docker.docker_container:
+    name: handbrake
+    image: "zocker160/handbrake-nvenc:{{ handbrake_version }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ media_data_root }}/handbrake/config:/config:rw"
+      - "{{ media_data_root }}/makemkv/output:/storage:rw"
+      - "{{ media_data_root }}/handbrake/output:/output:rw"
+    device_requests:
+      - driver: nvidia
+        count: -1
+        capabilities:
+          - [gpu]
+    networks:
+      - name: media
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(handbrake_caddy_labels) }}"

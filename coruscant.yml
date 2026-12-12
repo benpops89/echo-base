@@ -63,7 +63,8 @@
     - openwebui
     - kestra
     - echo
-    - media
+    - makemkv
+    - handbrake
     - pkm
     - collab
     - jellyfin

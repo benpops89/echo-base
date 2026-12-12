@@ -1,0 +1,34 @@
+---
+- name: Create the makemkv data directories
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_paths:
+      - "{{ media_data_root }}/makemkv/config"
+      - "{{ media_data_root }}/makemkv/output"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['makemkv']
+
+- name: Run the MakeMKV docker container
+  tags: ['makemkv']
+  community.docker.docker_container:
+    name: makemkv
+    image: "jlesage/makemkv:{{ makemkv_version }}"
+    state: started
+    restart_policy: always
+    published_ports:
+      - "5800:5800"
+    env:
+      CONTAINER_DEBUG: "1"
+    devices:
+      - "/dev/sr0"
+      - "/dev/sg12"
+    volumes:
+      - "{{ media_data_root }}/makemkv/config:/config:rw"
+      - "{{ media_data_root }}/makemkv/output:/output:rw"
+    networks:
+      - name: media
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(makemkv_caddy_labels) }}"
