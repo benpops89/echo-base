@@ -1,8 +1,12 @@
 ---
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/makemkv/{{ item }}"
+    path: "{{ media_data_root }}/makemkv/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - config
     - output
@@ -21,8 +25,8 @@
       - "/dev/sr0"
       - "/dev/sg12"
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/makemkv/config:/config:rw"
-      - "{{ ansible_facts['env']['HOME'] }}/docker/makemkv/output:/output:rw"
+      - "{{ media_data_root }}/makemkv/config:/config:rw"
+      - "{{ media_data_root }}/makemkv/output:/output:rw"
     networks:
       - name: "{{ docker_network_name }}"
       - name: caddy

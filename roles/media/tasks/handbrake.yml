@@ -1,8 +1,12 @@
 ---
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/handbrake/{{ item }}"
+    path: "{{ media_data_root }}/handbrake/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - config
     - output
@@ -14,9 +18,9 @@
     state: started
     restart_policy: always
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/handbrake/config:/config:rw"
-      - "{{ ansible_facts['env']['HOME'] }}/docker/makemkv/output:/storage:rw"
-      - "{{ ansible_facts['env']['HOME'] }}/docker/handbrake/output:/output:rw"
+      - "{{ media_data_root }}/handbrake/config:/config:rw"
+      - "{{ media_data_root }}/makemkv/output:/storage:rw"
+      - "{{ media_data_root }}/handbrake/output:/output:rw"
     device_requests:
       - driver: nvidia
         count: -1
