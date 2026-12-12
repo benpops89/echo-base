@@ -120,6 +120,11 @@ Caddy's target is `.../caddy/data`, not `.../caddy`: the old bind was
 `~/docker/caddy:/data`, so its contents *are* the `/data` directory, and the new role
 mounts `/data` and `/config` as siblings under one parent.
 
+**Every target is also a bind source in its role**, because `--tags verify` asserts each
+container mounts the target it was migrated to. Jellyfin therefore mounts
+`{{ docker_data_root }}/jellyfin` as `/config` rather than nesting a `config` directory
+inside it.
+
 Order is therefore migrate → converge → verify, as in the media migration. Caddy is
 stopped for the duration of the copy, which is 12K, so the whole-site outage is seconds;
 jellyfin (95M) and unifi (58M) are under a minute each and nothing else depends on them.
@@ -177,9 +182,13 @@ container omits UDP; add it), `restart_policy: always`, mounts the docker socket
 both `{{ docker_data_root }}/caddy/data` and `/config` (closing the existing gap), joins
 `caddy`.
 
-**`jellyfin`** — image unchanged, `PUID/PGID 1000`, `TZ`, `device_requests` for the
-NVIDIA GPU so transcoding keeps working, publishes 8096, joins `caddy` (it is on
-the default bridge today, which is how it ended up outside every managed network).
+**`jellyfin`** — image unchanged, `PUID/PGID 1000`, `TZ`, publishes 8096, joins `caddy`
+(it is on the default bridge today, which is how it ended up outside every managed
+network). **No GPU.** The container runs under `runc` with no device requests, no
+`/dev/dri` and no `nvidia-smi`, so transcoding is CPU today and `NVIDIA_DRIVER_CAPABILITIES`
+in its env is vestigial. Adding GPU passthrough is a separate decision: it would put a
+second consumer next to `llama-router` on a 16 GB card, and that deserves a test rather
+than an incidental addition.
 Mounts `{{ docker_data_root }}/jellyfin/config` → `/config`, plus
 `{{ jellyfin_media_root }}/movies` → `/data/movies:ro` and
 `{{ jellyfin_media_root }}/tvshows` → `/data/tvshows:ro`, where
