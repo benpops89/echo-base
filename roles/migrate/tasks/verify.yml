@@ -62,7 +62,7 @@
     label: "{{ item.item.name }}"
 
 # Every service must still have files where it now mounts. Uniform on purpose:
-# it covers kestra, readeck, campfire, fizzy and the media pair, whose own
+# it covers kestra, readeck, fizzy and the media pair, whose own
 # app-level checks would each be a bespoke query.
 - name: Count the entries under each service's migrated paths
   ansible.builtin.command:

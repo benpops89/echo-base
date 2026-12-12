@@ -7,6 +7,3 @@
 
 - name: Install and Configure fizzy
   include_tasks: "fizzy.yml"
-
-- name: Install and Configure campfire
-  include_tasks: "campfire.yml"

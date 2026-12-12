@@ -45,7 +45,7 @@ host-specific values live in `host_vars/`.
 | `automation` | Kestra, Echo                                         |
 | `media`      | HandBrake, MKV processing                            |
 | `pkm`        | Readeck                                              |
-| `collab`     | Campfire, Fizzy                                      |
+| `collab`     | Fizzy                                                |
 
 ## Infrastructure
 

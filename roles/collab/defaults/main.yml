@@ -1,10 +1,6 @@
 ---
 docker_network_name: collab
 
-# Campfire
-campfire_version: 1.4.3
-campfire_secret_base_key: "{{ lookup('env', 'CAMPFIRE_SECRET_BASE_KEY') }}"
-
 # Fizzy
 fizzy_version: sha-5f45e54
 fizzy_secret_base_key: "{{ lookup('env', 'FIZZY_SECRET_BASE_KEY') }}"

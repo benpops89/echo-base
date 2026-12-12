@@ -46,12 +46,6 @@ docker_migrations:
     paths:
       - legacy: "{{ docker_legacy_root }}/readeck/data"
         target: "{{ docker_data_root }}/readeck/data"
-  - name: campfire
-    uid: "0"
-    gid: "0"
-    paths:
-      - legacy: "{{ docker_legacy_root }}/campfire/data"
-        target: "{{ docker_data_root }}/campfire/data"
   - name: fizzy
     uid: "1000"
     gid: "1000"
@@ -94,3 +88,4 @@ migrate_stale_paths:
   - "{{ docker_legacy_root }}/fizzy.bkp"
   - "{{ docker_legacy_root }}/n8n"         # retired after the migration
   - "{{ docker_data_root }}/n8n"           # the copy the migration made for it
+  - "{{ docker_data_root }}/campfire"      # retired after the migration
