@@ -991,3 +991,42 @@ git commit -m "docs: record the pool layout and the migrate task"
 - Review Focus items each have a check: converge-before-migrate (7 empty-target assert,
   10 Step 1), re-run after cutover (10 Step 6), uid 1000 (10 Step 7 logs), makemkv/handbrake
   cross-mount (4 Step 3), unknown or missing service (7 Step 6), unmounted pool (6 Step 3).
+
+---
+
+## Execution corrections (2026-12-12)
+
+This plan was executed and the host migrated. Read this before following any code
+block above: five of them are wrong in ways that mattered, and each was found
+during execution or in the final review. The ledger with the full reasoning is
+`.superpowers/sdd/2026-12-12-docker-data-migration/progress.md`.
+
+1. **Task 7 Step 2 — stopping.** `community.docker.docker_container` with
+   `state: stopped` **recreated openwebui without its data mount**: the module
+   enforces the whole desired configuration even when stopping, and its default
+   `volumes: []` means "no volumes". The implementation uses
+   `command: docker stop <name>`. Do not "simplify" it back.
+2. **Task 7 Step 3 — the non-empty assert.** Comparing entry counts, not
+   "non-empty": `kestra/data` and `kestra/storage` are legitimately empty. And the
+   source is counted **after** the stop — n8n deletes `crash.journal` on a clean
+   shutdown, so a pre-stop baseline never matches.
+3. **Task 8 Step 3 — cleanup.** Scope was not enough. `--tags cleanup` originally
+   deleted every legacy path in the table, so a cleanup after a scoped migration
+   (or between the copy and the converge) destroyed the only complete copy of the
+   services it had been told to skip. It now proves the container mounts the
+   **target** and that the target holds files, per service, before deleting.
+   The plan's duplicated first `Remove the migrated source directories` block,
+   with the `regex_replace` path list, was never implemented.
+4. **Any command probe under `--check` needs `check_mode: false`.** Ansible skips
+   `command` in check mode, so the probe returns empty stdout and its assert
+   compares `''`. This was already broken in `roles/ai/tasks/llama.yml` and made
+   every dry run fail. Mutating commands must NOT carry it.
+5. **Secrets.** `mise run migrate` now wraps `fnox exec --`. Without it every
+   `*_password` resolves to `''` and `postgresql_user` sets **empty passwords** on
+   the real databases.
+6. **ComfyUI** is dead, not merely unstarted: gated in Task 5, never migrated, and
+   its 7.7 GB belongs to cleanup.
+7. **verify.yml** gained a per-service "has files under its new paths" check and
+   media write probes; the mongodb check tests for the `librechat` database by
+   name, because a count of `>= 3` also passes on an empty cluster
+   (`admin`, `config`, `local`).

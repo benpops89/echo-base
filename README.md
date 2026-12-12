@@ -41,8 +41,8 @@ host-specific values live in `host_vars/`.
 | `storage`    | ZFS pools and datasets, config-driven per host       |
 | `nvidia`     | NVIDIA drivers and container toolkit                 |
 | `database`   | PostgreSQL, MongoDB, Meilisearch                     |
-| `ai`         | llama.cpp router (Qwen4-35B-A3B), ComfyUI, Open WebUI |
-| `automation` | Kestra, n8n                                          |
+| `ai`         | llama.cpp router (Qwen4-35B-A3B), Open WebUI         |
+| `automation` | Kestra, Echo                                         |
 | `media`      | HandBrake, MKV processing                            |
 | `pkm`        | Readeck                                              |
 | `collab`     | Campfire, Fizzy                                      |
@@ -86,6 +86,7 @@ prek install --hook-type pre-push           # enable push checks
 | `mise run init`      | Initialise OpenTofu in `terraform/`             |
 | `mise run plan`      | Plan infrastructure changes                     |
 | `mise run apply`     | Apply infrastructure changes                    |
+| `mise run migrate`   | Copy container data onto the ZFS pools (one-off, stops services) |
 
 ## Secrets
 
