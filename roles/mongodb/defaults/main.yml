@@ -1,6 +1,11 @@
 ---
 mongodb_version: 8.2.4
 
+# mongodb_user defaults to update_password: always, which re-sets the password on
+# every run and always reports changed. on_create keeps converges idempotent; set
+# this to `always` for a single run when a password in the vault changes.
+mongodb_update_password: on_create
+
 # See roles/postgres/defaults: the database declarations live with the database.
 mongodb_users:
   # Unifi's controller user. It arrived with a mongorestore

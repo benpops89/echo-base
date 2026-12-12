@@ -68,4 +68,9 @@
     password: "{{ item.password }}"
     roles: "{{ item.roles }}"
     state: present
+    # `always` is the module default and it re-sets the password on every run, so
+    # the task reports changed forever. `on_create` makes it idempotent.
+    # To rotate a password, run once with -e mongodb_update_password=always —
+    # otherwise a changed vault value is silently ignored for existing users.
+    update_password: "{{ mongodb_update_password | default('on_create') }}"
   loop: "{{ mongodb_users }}"
