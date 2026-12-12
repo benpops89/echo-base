@@ -1,11 +1,12 @@
 ---
-# Every network this host has. The six area networks are still attached to by the
-# per-tool roles during pass one, and Task 9 of the plan retires them — but until
-# then they stay declared here, because a repo that cannot converge on a fresh
-# host is not a repo.
+# The two networks this host runs on: caddy for ingress, app for everything else.
 docker_networks:
   - caddy
   - app
+
+# Networks this host used to have. Listed rather than removed by hand once, so the
+# state lives in the repo and a rebuild ends in the same place.
+docker_retired_networks:
   - ai
   - automation
   - collab

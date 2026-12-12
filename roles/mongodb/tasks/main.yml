@@ -6,8 +6,11 @@
     tasks_from: directory
   vars:
     docker_dir_path: "{{ docker_data_root }}/mongodb/data"
-    docker_dir_owner: "0"
-    docker_dir_group: "0"
+    # mongod runs as uid/gid 999 in this image and chowns its own dbpath. Root here
+    # means a tug-of-war on a live database directory: the converge sets 0:0, mongod
+    # sets it back, and every run reports changed forever.
+    docker_dir_owner: "999"
+    docker_dir_group: "999"
   tags: ['mongodb']
 
 - name: Run the MongoDB docker container

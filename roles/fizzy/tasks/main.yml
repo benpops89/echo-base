@@ -5,8 +5,11 @@
     tasks_from: directory
   vars:
     docker_dir_path: "{{ docker_data_root }}/fizzy/data"
-    docker_dir_owner: "0"
-    docker_dir_group: "0"
+    # fizzy runs as uid 1000, not root. A root-owned data directory makes SQLite
+    # fail with "attempt to write a readonly database" and the container
+    # crash-loop, which is exactly what happened on the first pass-two converge.
+    docker_dir_owner: "1000"
+    docker_dir_group: "1000"
   tags: ['fizzy']
 
 - name: Run the Fizzy docker container
