@@ -3,10 +3,3 @@
 # `Create docker network` task, and so a rebuild has them before any container.
 docker_networks:
   - caddy
-
-# The one place the Cloudflare DNS challenge is defined. Every web-facing role
-# combines this with its own host and upstream; no role carries the token, and no
-# container label is written by hand.
-caddy_common_labels:
-  caddy.tls.dns: "cloudflare {{ cloudflare_api_token }}"
-  caddy.tls.resolvers: 1.1.1.1

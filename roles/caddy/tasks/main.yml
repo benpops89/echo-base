@@ -1,0 +1,58 @@
+---
+- name: Create the caddy data directories
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ item }}"
+    docker_dir_owner: "1000"
+    docker_dir_group: "1000"
+  loop:
+    - "{{ caddy_data_path }}/data"
+    - "{{ caddy_data_path }}/config"
+
+# Refusing an empty data directory is what stops this role from silently replacing
+# a proxy that owns ten certificates with a fresh one that owns none. Proof it
+# works: on an unmigrated host the converge fails here, on purpose.
+- name: Count caddy's stored data
+  ansible.builtin.command:
+    cmd: find {{ caddy_data_path }}/data -mindepth 1
+  register: caddy_data_entries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse to start caddy on empty data
+  ansible.builtin.assert:
+    that:
+      - caddy_data_entries.stdout_lines | default([]) | length > 0 or (caddy_allow_empty_data | bool)
+    fail_msg: >-
+      {{ caddy_data_path }}/data is empty. This container's ACME account and every
+      issued certificate live there; starting on an empty directory re-issues them
+      all. Run the migration first, or set caddy_allow_empty_data=true on a host
+      with no history.
+
+- name: Run the caddy container
+  community.docker.docker_container:
+    name: caddy
+    image: "{{ caddy_image }}"
+    state: started
+    restart_policy: always
+    # PUID/PGID match the 1000:1000 ownership of the data directory, which is what
+    # the live container runs as.
+    env:
+      CADDY_INGRESS_NETWORKS: caddy
+      PUID: "1000"
+      PGID: "1000"
+    published_ports:
+      - "80:80"
+      - "443:443"
+      # HTTP/3. The hand-made container never published it, so this is the one
+      # deliberate behaviour change in the role.
+      - "443:443/udp"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "{{ caddy_data_path }}/data:/data"
+      - "{{ caddy_data_path }}/config:/config"
+    networks:
+      - name: caddy

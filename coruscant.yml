@@ -53,6 +53,10 @@
   roles:
     - storage
     - nvidia
+    - docker
+    # Caddy before everything that is a site: the rest of this list is what it
+    # publishes.
+    - caddy
     - database
     - ai
     - automation

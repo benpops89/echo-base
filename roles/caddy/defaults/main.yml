@@ -1,0 +1,8 @@
+---
+caddy_image: caddy-docker-proxy:2.7.6-alpine
+caddy_data_path: "{{ docker_data_root }}/caddy"
+
+# Data is the ACME account and issued certificates; config is where caddy writes
+# the routes it generates. Only data was mounted before this role, so the
+# generated config died with the container every time it was recreated.
+caddy_allow_empty_data: false
