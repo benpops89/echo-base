@@ -1,0 +1,11 @@
+---
+# Echo: Ben's own image, no data of its own. It lived inside n8n.yml until n8n was
+# retired, and had nothing to do with it beyond the file it was written in.
+- name: Run the Echo docker container
+  community.docker.docker_container:
+    name: echo
+    image: ghcr.io/benpops89/echo:latest
+    state: started
+    restart_policy: always
+    networks:
+      - name: "{{ docker_network_name }}"

@@ -30,12 +30,6 @@ docker_migrations:
     paths:
       - legacy: "{{ docker_legacy_root }}/openwebui"
         target: "{{ docker_data_root }}/openwebui"
-  - name: n8n
-    uid: "1000"
-    gid: "1000"
-    paths:
-      - legacy: "{{ docker_legacy_root }}/n8n/data"
-        target: "{{ docker_data_root }}/n8n/data"
   - name: kestra
     uid: "0"
     gid: "0"
@@ -98,3 +92,5 @@ migrate_stale_paths:
   - "{{ docker_legacy_root }}/comfyui"     # dead
   - "{{ docker_legacy_root }}/mongo"       # superseded by mongodb/
   - "{{ docker_legacy_root }}/fizzy.bkp"
+  - "{{ docker_legacy_root }}/n8n"         # retired after the migration
+  - "{{ docker_data_root }}/n8n"           # the copy the migration made for it

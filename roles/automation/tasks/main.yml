@@ -8,5 +8,5 @@
 - name: Install Kestra
   include_tasks: "kestra.yml"
 
-- name: Install n8n
-  include_tasks: "n8n.yml"
+- name: Install Echo
+  include_tasks: "echo.yml"
