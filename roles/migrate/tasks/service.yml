@@ -1,2 +1,143 @@
 ---
-# Filled in by the migration plan, Task 7.
+# One service: guard, stop, copy, prove the copy. Included per service from
+# main.yml with `migrate_service` set to a name in docker_migrations.
+#
+# Read-only probes carry `check_mode: false` so they still run under --check.
+# Nothing that mutates state does: the stop, the copy and the restart-policy
+# change are all skipped in check mode, which is why the asserts that read their
+# results are gated on `not ansible_check_mode`.
+
+- name: "{{ migrate_service }}: assert the service is in the migration table"
+  ansible.builtin.assert:
+    that:
+      - migrate_service in (docker_migrations | map(attribute='name') | list)
+    fail_msg: >-
+      {{ migrate_service }} is not in docker_migrations. llama-router is absent on
+      purpose (it already lives on the pool); any other unknown name would resolve
+      to an empty entry and copy nothing, so it fails loudly instead.
+
+- name: "{{ migrate_service }}: resolve the migration entry"
+  ansible.builtin.set_fact:
+    migrate_entry: "{{ docker_migrations | selectattr('name', 'equalto', migrate_service) | first }}"
+
+- name: "{{ migrate_service }}: read the container's current bind sources"
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect {{ migrate_service }}
+      --format '{% raw %}{{range .Mounts}}{{.Source}} {{end}}{% endraw %}'
+  register: migrate_current_binds
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "{{ migrate_service }}: refuse to copy over a live destination"
+  ansible.builtin.assert:
+    that:
+      - (docker_legacy_root ~ '/' ~ migrate_service) in migrate_current_binds.stdout
+    fail_msg: >-
+      {{ migrate_service }} no longer mounts anything under {{ docker_legacy_root }}.
+      It may already be migrated; copying the stale source would overwrite live data.
+    quiet: true
+  when: migrate_current_binds.rc == 0
+
+- name: "{{ migrate_service }}: disable restart on daemon start"
+  ansible.builtin.command:
+    cmd: "docker update --restart=no {{ migrate_service }}"
+
+# `docker stop`, not community.docker.docker_container with state: stopped. The
+# module enforces the whole desired configuration even when stopping, and its
+# default `volumes: []` means "no volumes" — so it RECREATES the container without
+# its data mount. That happened to openwebui on the first run. `docker stop`
+# changes exactly one thing.
+#
+# `docker stop` alone is still not enough protection: Docker ignores a manual stop
+# until the daemon restarts, and restart_policy: always would then bring the
+# container back on the old bind and write to the source after it was copied.
+# Hence the `docker update --restart=no` above it.
+- name: "{{ migrate_service }}: stop the container"
+  ansible.builtin.command:
+    cmd: "docker stop {{ migrate_service }}"
+
+# Counted after the stop, not before: a service can delete files on a clean
+# shutdown (n8n removes its crash.journal), and a pre-stop baseline then never
+# matches the copy.
+- name: "{{ migrate_service }}: count the source entries"
+  ansible.builtin.command:
+    cmd: "find {{ item.legacy }} -mindepth 1 -maxdepth 1"
+  loop: "{{ migrate_entry.paths }}"
+  register: migrate_src_entries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+
+- name: "{{ migrate_service }}: create the target directories"
+  ansible.builtin.file:
+    path: "{{ item.target }}"
+    state: directory
+    owner: "{{ migrate_entry.uid }}"
+    group: "{{ migrate_entry.gid }}"
+    mode: "0755"
+  loop: "{{ migrate_entry.paths }}"
+  become: true
+
+- name: "{{ migrate_service }}: copy the data"
+  ansible.builtin.command:
+    cmd: >-
+      rsync -aHAX --numeric-ids --info=NAME
+      {{ item.legacy }}/ {{ item.target }}/
+  loop: "{{ migrate_entry.paths }}"
+  become: true
+
+- name: "{{ migrate_service }}: count the target entries"
+  ansible.builtin.command:
+    cmd: "find {{ item.target }} -mindepth 1 -maxdepth 1"
+  loop: "{{ migrate_entry.paths }}"
+  register: migrate_tgt_entries
+  changed_when: false
+  check_mode: false
+  become: true
+
+# Equal counts, not "non-empty": kestra/data and kestra/storage are legitimately
+# empty, while a non-empty source landing in an empty target is the failure that
+# matters (postgres would run initdb and serve a fresh, empty cluster).
+- name: "{{ migrate_service }}: assert every entry arrived"
+  ansible.builtin.assert:
+    that:
+      - migrate_tgt_entries.results | map(attribute='stdout_lines') | map('length') | list
+        == migrate_src_entries.results | map(attribute='stdout_lines') | map('length') | list
+    fail_msg: >-
+      The copy does not account for every entry. Source counts:
+      {{ migrate_src_entries.results | map(attribute='stdout') | map('trim') | list }},
+      target counts:
+      {{ migrate_tgt_entries.results | map(attribute='stdout') | map('trim') | list }}.
+      Do not start {{ migrate_service }} against this target.
+  when: not ansible_check_mode
+
+- name: "{{ migrate_service }}: verify the copy matches the source"
+  ansible.builtin.command:
+    cmd: >-
+      rsync -aHAXn --numeric-ids --itemize-changes
+      {{ item.legacy }}/ {{ item.target }}/
+  loop: "{{ migrate_entry.paths }}"
+  register: migrate_dryrun
+  changed_when: false
+  check_mode: false
+  become: true
+
+- name: "{{ migrate_service }}: assert the copy is identical"
+  ansible.builtin.assert:
+    that:
+      - item.stdout | length == 0
+    fail_msg: >-
+      The copy does not match the source; rsync still reports changes:
+      {{ item.stdout }}
+  loop: "{{ migrate_dryrun.results }}"
+  when: not ansible_check_mode
+
+- name: "{{ migrate_service }}: report"
+  ansible.builtin.debug:
+    msg: >-
+      {{ migrate_service }} is stopped with its data copied. Nothing is running
+      against the old path. Next: the converge recreates it on the new bind, then
+      re-run with --tags verify.
