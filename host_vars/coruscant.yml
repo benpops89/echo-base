@@ -32,3 +32,16 @@ storage_zfs_datasets:
     extra_zfs_properties:
       compression: zstd
       atime: "off"
+  # Media working space. Video is already compressed, so zstd would spend CPU to
+  # save nothing; a 1M record keeps a large sequential write to one record per
+  # chunk instead of 128.
+  - name: hddpool/makemkv
+    extra_zfs_properties:
+      compression: "off"
+      recordsize: 1M
+      atime: "off"
+  - name: hddpool/handbrake
+    extra_zfs_properties:
+      compression: "off"
+      recordsize: 1M
+      atime: "off"
