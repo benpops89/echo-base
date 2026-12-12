@@ -1,2 +1,81 @@
 ---
-# Filled in by the plan, Task 2-4.
+# The ordering only proves the RETIRED containers are gone. A survivor configured
+# against the same database would still be broken by the drop, so check before
+# touching anything.
+- name: List the running containers
+  ansible.builtin.command:
+    cmd: docker ps --format '{% raw %}{{.Names}}{% endraw %}'
+  register: retire_survivors
+  changed_when: false
+  check_mode: false
+
+- name: Read each survivor's environment
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect {{ item }} --format
+      '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}'
+  loop: "{{ retire_survivors.stdout_lines | difference(retired_containers) }}"
+  register: retire_survivor_env
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Assert no survivor references a database about to be dropped
+  ansible.builtin.assert:
+    that:
+      - "'librechat' not in (item.stdout | lower)"
+    fail_msg: >-
+      {{ item.item }} still references librechat. Dropping the database would break
+      a service that is being kept.
+  loop: "{{ retire_survivor_env.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Drop the retired postgres databases
+  community.postgresql.postgresql_db:
+    name: "{{ item.name }}"
+    state: absent
+    login_host: 127.0.0.1
+    login_user: postgres
+    login_password: "{{ postgres_password }}"
+  loop: "{{ retired_databases.postgres }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Drop the retired postgres users
+  community.postgresql.postgresql_user:
+    name: "{{ item.user }}"
+    state: absent
+    login_host: 127.0.0.1
+    login_user: postgres
+    login_password: "{{ postgres_password }}"
+  loop: "{{ retired_databases.postgres }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+- name: Drop the retired mongo databases
+  community.mongodb.mongodb_shell:
+    login_user: admin
+    login_password: "{{ mongo_initdb_root_password }}"
+    login_database: admin
+    db: "{{ item.name }}"
+    eval: "db.dropDatabase()"
+  loop: "{{ retired_databases.mongo }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# The users were created in `admin` with roles granted on their own databases, so
+# that is where they are removed from. Targeting the database name would silently
+# remove nothing.
+- name: Drop the retired mongo users
+  community.mongodb.mongodb_user:
+    login_user: admin
+    login_password: "{{ mongo_initdb_root_password }}"
+    login_database: admin
+    database: admin
+    name: "{{ item.user }}"
+    state: absent
+  loop: "{{ retired_databases.mongo }}"
+  loop_control:
+    label: "{{ item.user }}"
