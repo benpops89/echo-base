@@ -1,0 +1,7 @@
+---
+# Echo carries no data of its own. Its live container is on the caddy network and
+# has always had this label; the task it lived in declared neither, so writing what
+# is live restores what the repo had lost track of.
+echo_caddy_labels:
+  caddy: echo.poppylabs.dev
+  caddy.reverse_proxy: echo:8080

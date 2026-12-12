@@ -1,0 +1,39 @@
+---
+- name: Create the kestra data directory
+  tags: ['kestra']
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    # kestra keeps three directories; the base role takes a list as well as a path.
+    docker_dir_paths:
+      - "{{ docker_data_root }}/kestra/storage"
+      - "{{ docker_data_root }}/kestra/tmp"
+      - "{{ docker_data_root }}/kestra/data"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['kestra']
+
+- name: Run the Kestra docker container
+  tags: ['kestra']
+  community.docker.docker_container:
+    name: kestra
+    image: "kestra/kestra:{{ kestra_version }}"
+    command: server local
+    state: started
+    restart_policy: always
+    user: root
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "{{ docker_data_root }}/kestra/storage:/app/storage"
+      - "{{ docker_data_root }}/kestra/tmp:/tmp"
+      - "{{ docker_data_root }}/kestra/data:/data"
+    env:
+      KESTRA_CONFIGURATION: |
+        kestra:
+          tutorialFlows:
+            enabled: "false"
+    networks:
+      - name: automation
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(kestra_caddy_labels) }}"

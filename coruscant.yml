@@ -61,7 +61,8 @@
     - mongodb
     - llama_router
     - openwebui
-    - automation
+    - kestra
+    - echo
     - media
     - pkm
     - collab

@@ -7,9 +7,11 @@
     name: docker
     tasks_from: directory
   vars:
-    docker_dir_path: "{{ item.path }}"
+    docker_dir_path: "{{ unifi_dir.path }}"
     docker_dir_owner: "1000"
-    docker_dir_group: "{{ item.group }}"
+    docker_dir_group: "{{ unifi_dir.group }}"
+  loop_control:
+    loop_var: unifi_dir
   loop:
     - { path: "{{ unifi_data_path }}", group: "1000" }
     - { path: "{{ unifi_data_path }}/config", group: "911" }

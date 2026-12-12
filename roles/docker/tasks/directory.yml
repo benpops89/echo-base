@@ -1,12 +1,20 @@
 ---
-# Included by a tool role with docker_dir_path / docker_dir_owner / docker_dir_group.
-# Every service volume lives below a root-owned pool path now, so this is the one
-# place that knows to escalate and to set ownership.
-- name: "Create {{ docker_dir_path }}"
+# Included with docker_dir_path (one) or docker_dir_paths (several) plus
+# docker_dir_owner / docker_dir_group. Every service volume lives below a
+# root-owned pool path, so this is the one place that knows to escalate and to set
+# ownership.
+#
+# The loop variable is `docker_dir`, not `item`: callers loop this include too
+# (unifi creates two directories with different groups), and two tasks looping over
+# `item` shadow each other.
+- name: "Create {{ docker_dir }}"
   ansible.builtin.file:
-    path: "{{ docker_dir_path }}"
+    path: "{{ docker_dir }}"
     state: directory
     owner: "{{ docker_dir_owner }}"
     group: "{{ docker_dir_group }}"
     mode: "0755"
+  loop: "{{ docker_dir_paths | default([docker_dir_path]) }}"
+  loop_control:
+    loop_var: docker_dir
   become: true
