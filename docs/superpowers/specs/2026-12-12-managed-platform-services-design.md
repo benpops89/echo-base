@@ -288,11 +288,11 @@ non-empty before the user loop runs. Verified: the vaulted value matches the
 controller's current `MONGO_PASS`, so the first converge rewrites the same password
 rather than a different one.
 
-**Rotate it when this role first applies.** The value was printed in a chat transcript
-on 2026-12-12 while the credential was being moved into the vault. Nothing needs to
-change in code for the rotation: set a new value in Proton Pass, and one converge
-updates the mongo user and the container's `MONGO_PASS` together, because `database`
-runs before `unifi`.
+**Rotation is deferred** (2026-12-12): the value was printed in a chat transcript while
+it was being moved into the vault, but rotating it is a follow-up, not part of this
+change. Nothing in the roles depends on it — the vaulted value already matches what the
+controller uses. Rotating later is a Proton Pass edit plus one converge, because
+`database` runs before `unifi` and updates both sides.
 
 ## MongoDB should not be published on every interface
 

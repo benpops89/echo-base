@@ -1,0 +1,12 @@
+---
+# Included by a tool role with docker_dir_path / docker_dir_owner / docker_dir_group.
+# Every service volume lives below a root-owned pool path now, so this is the one
+# place that knows to escalate and to set ownership.
+- name: "Create {{ docker_dir_path }}"
+  ansible.builtin.file:
+    path: "{{ docker_dir_path }}"
+    state: directory
+    owner: "{{ docker_dir_owner }}"
+    group: "{{ docker_dir_group }}"
+    mode: "0755"
+  become: true

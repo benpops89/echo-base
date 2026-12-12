@@ -1,0 +1,7 @@
+---
+- name: Create the docker networks
+  community.docker.docker_network:
+    name: "{{ item }}"
+    driver: bridge
+    state: present
+  loop: "{{ docker_networks }}"
