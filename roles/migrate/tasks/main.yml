@@ -1,0 +1,89 @@
+---
+# Copies container data from the old HOME-derived paths onto the ZFS pools.
+#
+# Run it from migrate-data.yml, never from coruscant.yml: the converge that
+# repoints the roles must happen AFTER the copy, never before it.
+#
+#   migrate (default) : stop, copy, prove the copy identical
+#   --tags verify     : assert each service came back with its data
+#   --tags cleanup    : remove the old directories
+#
+# Every command below is a read-only probe with `check_mode: false`. Without it
+# Ansible skips commands during --check and the asserts compare '' instead.
+
+- name: Refuse to run without explicit confirmation
+  ansible.builtin.assert:
+    that:
+      - migrate_confirm | bool
+    fail_msg: >-
+      This playbook copies container data to new locations and stops the
+      containers while it does so. Re-run with -e migrate_confirm=yes once you
+      have read docs/superpowers/specs/2026-12-12-docker-data-migration-design.md.
+
+- name: Read free space on both pools
+  ansible.builtin.command:
+    cmd: "zfs list -Hp -o available {{ item }}"
+  loop:
+    - ssdpool
+    - hddpool
+  register: migrate_pool_free
+  changed_when: false
+  check_mode: false
+  tags: ['migrate']
+
+- name: Find the mountpoint behind each root we write to
+  ansible.builtin.command:
+    cmd: "findmnt -n -o TARGET --target {{ item }}"
+  loop:
+    - "{{ docker_data_root }}"
+    - "{{ media_data_root }}/makemkv"
+    - "{{ media_data_root }}/handbrake"
+  register: migrate_mount_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: ['migrate']
+
+- name: Assert each root is its own mountpoint
+  ansible.builtin.assert:
+    that:
+      - item.stdout == item.item
+    fail_msg: >-
+      {{ item.item }} is not a mountpoint (findmnt returned '{{ item.stdout }}').
+      Do not run this with a pool unmounted: the data would land on /.
+  loop: "{{ migrate_mount_check.results }}"
+  tags: ['migrate']
+
+- name: Assert there is headroom for the copy
+  ansible.builtin.assert:
+    that:
+      - migrate_pool_free.results[0].stdout | int > (migrate_min_free_ssd_gib | int) * 1073741824
+      - migrate_pool_free.results[1].stdout | int > (migrate_min_free_hdd_gib | int) * 1073741824
+    fail_msg: >-
+      ssdpool has {{ migrate_pool_free.results[0].stdout }} bytes free and hddpool
+      {{ migrate_pool_free.results[1].stdout }}. A copy needs both, since nothing is
+      deleted until --tags cleanup.
+  tags: ['migrate']
+
+- name: Migrate container data
+  ansible.builtin.include_tasks: service.yml
+  loop: "{{ migrate_services if (migrate_services | length > 0) else (docker_migrations | map(attribute='name') | list) }}"
+  loop_control:
+    loop_var: migrate_service
+  tags: ['migrate']
+
+- name: Report what to do next
+  ansible.builtin.debug:
+    msg: >-
+      Data copied. Containers are stopped on purpose. Next: fnox exec --
+      ansible-playbook coruscant.yml (recreates each container on its new bind),
+      then --tags verify.
+  tags: ['migrate']
+
+- name: Verify the services came back with their data
+  ansible.builtin.include_tasks: verify.yml
+  tags: ['verify', 'never']
+
+- name: Clean up the old directories
+  ansible.builtin.include_tasks: cleanup.yml
+  tags: ['cleanup', 'never']

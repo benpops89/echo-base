@@ -1,0 +1,100 @@
+---
+# One entry per container whose data moves. `paths` are the exact bind sources,
+# in the same shape the roles use so the guard and the target root always agree.
+# uid/gid match what the container already runs as.
+#
+# llama-router is absent on purpose: it already lives on the SSD pool, and the
+# guard in service.yml would refuse it.
+docker_migrations:
+  - name: postgres
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/postgres/data"
+        target: "{{ docker_data_root }}/postgres/data"
+  - name: mongodb
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/mongodb/data"
+        target: "{{ docker_data_root }}/mongodb/data"
+  - name: meilisearch
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/meilisearch/data"
+        target: "{{ docker_data_root }}/meilisearch/data"
+  - name: openwebui
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/openwebui"
+        target: "{{ docker_data_root }}/openwebui"
+  - name: n8n
+    uid: "1000"
+    gid: "1000"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/n8n/data"
+        target: "{{ docker_data_root }}/n8n/data"
+  - name: kestra
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/kestra/storage"
+        target: "{{ docker_data_root }}/kestra/storage"
+      - legacy: "{{ docker_legacy_root }}/kestra/data"
+        target: "{{ docker_data_root }}/kestra/data"
+      - legacy: "{{ docker_legacy_root }}/kestra/tmp"
+        target: "{{ docker_data_root }}/kestra/tmp"
+  - name: readeck
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/readeck/data"
+        target: "{{ docker_data_root }}/readeck/data"
+  - name: campfire
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/campfire/data"
+        target: "{{ docker_data_root }}/campfire/data"
+  - name: fizzy
+    uid: "1000"
+    gid: "1000"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/fizzy/data"
+        target: "{{ docker_data_root }}/fizzy/data"
+  - name: makemkv
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/makemkv/config"
+        target: "{{ media_data_root }}/makemkv/config"
+      - legacy: "{{ docker_legacy_root }}/makemkv/output"
+        target: "{{ media_data_root }}/makemkv/output"
+  - name: handbrake
+    uid: "0"
+    gid: "0"
+    paths:
+      - legacy: "{{ docker_legacy_root }}/handbrake/config"
+        target: "{{ media_data_root }}/handbrake/config"
+      - legacy: "{{ docker_legacy_root }}/handbrake/output"
+        target: "{{ media_data_root }}/handbrake/output"
+
+# Services selected for this run. Empty means all of them; set it to migrate one,
+# e.g. -e '{"migrate_services": ["postgres"]}'.
+migrate_services: []
+
+# Guard rails.
+migrate_confirm: false
+migrate_cleanup_stale: false
+migrate_min_free_ssd_gib: 100
+migrate_min_free_hdd_gib: 200
+
+# Directories that are dead rather than migrated. Only removed when
+# migrate_cleanup_stale is true.
+migrate_stale_paths:
+  - "{{ docker_legacy_root }}/ollama"      # 162 GB, replaced by llama.cpp
+  - "{{ docker_legacy_root }}/comfyui"     # dead
+  - "{{ docker_legacy_root }}/mongo"       # superseded by mongodb/
+  - "{{ docker_legacy_root }}/fizzy.bkp"

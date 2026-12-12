@@ -1,0 +1,16 @@
+---
+# Copies container data from the old HOME-derived paths onto the ZFS pools.
+#
+# Deliberately NOT imported by coruscant.yml: the copy has to happen before the
+# converge that repoints the roles, and an untargeted `mise run coruscant` must
+# never be able to stop eleven services. No play-level become either; see
+# ansible.cfg for why escalation stays per-task.
+#
+#   fnox exec -- ansible-playbook migrate-data.yml -e migrate_confirm=yes
+#   fnox exec -- ansible-playbook migrate-data.yml -e migrate_confirm=yes --tags verify
+#   fnox exec -- ansible-playbook migrate-data.yml -e migrate_confirm=yes --tags cleanup
+- name: Copy container data onto the ZFS pools
+  hosts: coruscant
+  gather_facts: false
+  roles:
+    - migrate
