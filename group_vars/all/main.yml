@@ -1,0 +1,15 @@
+---
+# Where container data lives on the hosts. Pools are per-host hardware, but these
+# two roots are the same everywhere, so they belong in group_vars rather than in
+# one role's defaults (which is where docker_data_root used to live).
+#
+# Fast app state: databases, model caches, SQLite. Plain directories, one per tool.
+docker_data_root: /ssdpool/docker
+
+# Bulk media working space: one ZFS dataset per tool under the pool root.
+media_data_root: /hddpool
+
+# Where container data lived before the migration. A literal, never derived from
+# HOME: ansible.cfg disables play-level become precisely because sudo -H hands
+# tasks /root as HOME, which would make this resolve to /root/docker.
+docker_legacy_root: /home/ben/docker
