@@ -1,4 +1,8 @@
 ---
+# DEAD CODE, gated off by comfyui_enabled (default false) in defaults/main.yml.
+# The container has not run and its models are unused. Paths below are still
+# derived from HOME, which is why they are NOT part of the pool migration: delete
+# this file, the gate, and ~/docker/comfyui together in the per-tool role refactor.
 - name: Create folder to store data
   ansible.builtin.file:
     path: "{{ ansible_facts['env']['HOME'] }}/docker/comfyui"
