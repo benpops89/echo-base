@@ -1,6 +1,55 @@
 ---
 - name: Setup storage server with required services
   hosts: coruscant
+  vars:
+    # Every container's data now lives below one of these. Anything landing on a
+    # non-zfs filesystem is landing on / — which on this host is a single NVMe
+    # volume with the operating system on it, and for the media pair means up to
+    # 65 GB of working space.
+    container_data_roots:
+      - { path: "{{ docker_data_root }}", pool: ssdpool }
+      - { path: "{{ media_data_root }}/makemkv", pool: hddpool }
+      - { path: "{{ media_data_root }}/handbrake", pool: hddpool }
+
+  pre_tasks:
+    # Guard, not policy: the pools are per-host hardware, so a host without them
+    # imported is a fresh build and nothing here should block it. A host WITH the
+    # pool imported but the dataset unmounted is the dangerous case, and it is
+    # caught before the first role creates a directory.
+    - name: Read the imported ZFS pools
+      ansible.builtin.command:
+        cmd: zpool list -H -o name
+      register: imported_pools
+      changed_when: false
+      check_mode: false
+      tags: ['always']
+
+    - name: Find the filesystem behind each container data root
+      ansible.builtin.command:
+        cmd: "findmnt -n -o FSTYPE --target {{ item.path }}"
+      loop: "{{ container_data_roots }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: root_filesystems
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: ['always']
+
+    - name: Refuse to create container data outside the pools
+      ansible.builtin.assert:
+        that:
+          - item.stdout == 'zfs' or item.item.pool not in imported_pools.stdout_lines
+        fail_msg: >-
+          {{ item.item.path }} resolves to '{{ item.stdout }}', not zfs, while pool
+          {{ item.item.pool }} is imported. The pool is not mounted: starting the
+          roles now would build container data on / instead. Mount it, or run
+          --tags storage first.
+      loop: "{{ root_filesystems.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+      tags: ['always']
+
   roles:
     - storage
     - nvidia
