@@ -48,3 +48,8 @@ llama_image_max_tokens: 4096
 # 32768 fits comfortably: 16384 used 3.8 GB of a 16 GB card, and web search
 # results (whole pages) regularly add 20k+ tokens to a request.
 llama_ctx_size: 65536
+
+# ComfyUI is retired: the container has not run and its models are unused. The
+# task file still builds and starts it, so the include is gated rather than left
+# reachable. Deleting comfyui.yml belongs to the per-tool role refactor.
+comfyui_enabled: false

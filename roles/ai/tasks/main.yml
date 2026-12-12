@@ -21,3 +21,5 @@
 
 - name: Include ComfyUI Tasks
   ansible.builtin.include_tasks: comfyui.yml
+  when: comfyui_enabled | bool
+  tags: ['comfyui']
