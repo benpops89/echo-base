@@ -32,6 +32,23 @@
     name: pymongo
     extra_args: --break-system-packages
 
+# mongodb_user with state: present REWRITES an existing user's password and roles,
+# so a secret that resolves to empty does not fail quietly — it silently replaces a
+# live password with ''. Every run here goes through `fnox exec --` and this assert
+# is what makes a missing entry loud instead of destructive.
+- name: Assert every mongo user has a password before touching them
+  ansible.builtin.assert:
+    that:
+      - item.password | default('') | length > 0
+    fail_msg: >-
+      {{ item.name }}'s password resolves to empty, and setting it would rewrite the
+      live user with an empty password. Add it to Proton Pass, reference it from
+      fnox.toml, and run the playbook via `fnox exec -- ...`.
+  loop: "{{ mongodb_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
 # Create required users and credentials
 - name: Create databases users
   community.mongodb.mongodb_user:

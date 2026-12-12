@@ -34,5 +34,19 @@ mongodb_users:
     roles:
       - db: librechat
         role: readWrite
+  # Unifi's controller user. It was never declared here: it arrived with a
+  # mongorestore --restoreDbUsersAndRoles from the old standalone mongo-unifi
+  # container in Feb 2026, which is why the repo did not know about it. The role
+  # list is read from the live user, not guessed — mongodb_user rewrites roles on
+  # state: present, so a narrower list would reduce a working controller.
+  - name: unifi
+    password: "{{ unifi_mongodb_password }}"
+    roles:
+      - db: unifi
+        role: dbOwner
+      - db: unifi_audit
+        role: dbOwner
+      - db: unifi_stat
+        role: dbOwner
 
 meilisearch_version: v1.35.0
