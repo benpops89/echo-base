@@ -1,5 +1,14 @@
 ---
-# Networks every tool role may join. Created here so a role never repeats the
-# `Create docker network` task, and so a rebuild has them before any container.
+# Every network this host has. The six area networks are still attached to by the
+# per-tool roles during pass one, and Task 9 of the plan retires them — but until
+# then they stay declared here, because a repo that cannot converge on a fresh
+# host is not a repo.
 docker_networks:
   - caddy
+  - app
+  - ai
+  - automation
+  - collab
+  - database
+  - media
+  - pkm
