@@ -1,0 +1,29 @@
+---
+- name: Refuse to run without explicit confirmation
+  ansible.builtin.assert:
+    that:
+      - retire_confirm | bool
+    fail_msg: >-
+      This playbook deletes nine containers, two databases, seven directories and
+      seven networks. Re-run with -e retire_confirm=yes once you have read
+      docs/superpowers/plans/2026-12-12-retire-unmanaged-containers.md.
+
+# Order is the safety property: consumers first, then what they used.
+- name: Remove the retired containers
+  ansible.builtin.include_tasks: containers.yml
+
+- name: Drop the databases that only existed for them
+  ansible.builtin.include_tasks: databases.yml
+
+- name: Remove the retired directories
+  ansible.builtin.include_tasks: paths.yml
+
+- name: Remove the orphan networks
+  ansible.builtin.include_tasks: networks.yml
+
+- name: Report what survived
+  ansible.builtin.debug:
+    msg: >-
+      Retired {{ retired_containers | length }} containers. Survivors: caddy,
+      jellyfin, unifi, openwebui, llama-router, postgres, mongodb, kestra,
+      readeck, makemkv, handbrake, echo, fizzy.

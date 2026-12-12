@@ -1,0 +1,46 @@
+---
+# One-shot retirement tables. Stage 2 deletes this role once it has run; the
+# commit that adds it is the record of what was removed and why.
+retire_confirm: false
+
+retired_containers:
+  - actual-server      # Actual Budget, budget.poppylabs.dev
+  - conduit            # Matrix homeserver, hoth.poppylabs.dev
+  - continuwuity       # Matrix, matrix.poppylabs.dev (exited)
+  - fn                 # Fn serverless, fn.poppylabs.dev
+  - zot                # OCI registry: only ever held fn/lithe-functions images
+  - librechat          # librechat.poppylabs.dev
+  - librechat-rag      # its RAG API
+  - qdrant             # vector store, only for librechat-rag
+  - fizzy-mcp          # MCP bridge; fizzy itself stays
+
+retired_volumes:
+  - feb3223a0d5eed55b43d2082a8af83a4543cf1cff6e4c5927ed8c0eb92a657a1  # fn's /var/lib/docker
+
+# Dropped after their consumers are gone, never before.
+retired_databases:
+  postgres:
+    - name: librechat
+      user: librechat
+  mongo:
+    - name: librechat
+      user: librechat
+
+retired_paths:
+  - "{{ docker_legacy_root }}/actual"
+  - "{{ docker_legacy_root }}/conduit"
+  - "{{ docker_legacy_root }}/continuwuity"
+  - "{{ docker_legacy_root }}/fn"
+  - "{{ docker_legacy_root }}/zot"
+  - "{{ docker_legacy_root }}/librechat"
+  - "{{ docker_legacy_root }}/qdrant"
+
+# Empty before this runs; networks.yml asserts that rather than assuming it.
+retired_networks:
+  - nginx
+  - services
+  - tasks
+  - fizzy
+  - compute
+  - network
+  - unifi
