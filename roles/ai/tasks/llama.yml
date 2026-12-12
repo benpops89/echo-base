@@ -5,6 +5,9 @@
   register: llama_mount_check
   changed_when: false
   failed_when: false
+  # A read-only probe. Without this, Ansible skips the command during --check and
+  # the assert below compares '' against the root, failing every dry run.
+  check_mode: false
 
 - name: Assert the Docker data root is its own mountpoint
   ansible.builtin.assert:
