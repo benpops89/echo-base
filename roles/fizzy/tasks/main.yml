@@ -1,0 +1,36 @@
+---
+- name: Create the fizzy data directory
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ docker_data_root }}/fizzy/data"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['fizzy']
+
+- name: Run the Fizzy docker container
+  tags: ['fizzy']
+  community.docker.docker_container:
+    name: fizzy
+    image: "ghcr.io/basecamp/fizzy:{{ fizzy_version }}"
+    state: started
+    restart_policy: always
+    command: ["./bin/thrust", "./bin/rails", "server", "-b", "0.0.0.0"]
+    volumes:
+      - "{{ docker_data_root }}/fizzy/data:/rails/storage"
+    env:
+      SECRET_KEY_BASE: "{{ fizzy_secret_base_key }}"
+      BASE_URL: fizzy.poppylabs.dev
+      MAILER_FROM_ADDRESS: "{{ smtp_mailer_from_address }}"
+      SMTP_ADDRESS: "{{ fizzy_smtp_address }}"
+      SMTP_PORT: "{{ fizzy_smtp_port }}"
+      SMTP_USERNAME: "{{ fizzy_smtp_username }}"
+      SMTP_PASSWORD: "{{ fizzy_smtp_password }}"
+      WEB_CONCURRENCY: "2"
+      JOB_CONCURRENCY: "1"
+
+    networks:
+      - name: collab
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(fizzy_caddy_labels) }}"
