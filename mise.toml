@@ -16,7 +16,7 @@ run = "ansible-playbook tungol.yml --ask-become-pass"
 
 [tasks.migrate]
 description = "Copy container data onto the ZFS pools (see docs/superpowers/specs/2026-12-12-docker-data-migration-design.md)"
-run = "ansible-playbook migrate-data.yml --ask-become-pass"
+run = "fnox exec -- ansible-playbook migrate-data.yml --ask-become-pass"
 
 [tasks.login]
 description = "Authenticate the AWS CLI"

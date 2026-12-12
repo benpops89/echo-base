@@ -1,0 +1,78 @@
+---
+# One service's cleanup, guarded. Included from cleanup.yml with
+# `cleanup_service` set to an entry of docker_migrations.
+#
+# Two preconditions before anything is deleted:
+#   1. the container is mounting the TARGET path, so the converge has repointed it
+#   2. the target still holds files
+# Either one failing means the legacy directory may be the only complete copy.
+
+- name: "{{ cleanup_service.name }}: read the container's current bind sources"
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect {{ cleanup_service.name }}
+      --format '{% raw %}{{range .Mounts}}{{.Source}} {{end}}{% endraw %}'
+  register: cleanup_binds
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "{{ cleanup_service.name }}: refuse to delete while it still runs on the old path"
+  ansible.builtin.assert:
+    that:
+      - cleanup_service.paths | map(attribute='target') | reject('in', cleanup_binds.stdout) | list | length == 0
+    fail_msg: >-
+      {{ cleanup_service.name }} is not mounting {{ cleanup_service.paths |
+      map(attribute='target') | join(', ') }}. The converge has not repointed it,
+      so its directory under {{ docker_legacy_root }} is still the only complete
+      copy. Run the migration and the converge first.
+  when: cleanup_binds.rc == 0
+
+- name: "{{ cleanup_service.name }}: stat the target paths"
+  ansible.builtin.stat:
+    path: "{{ item.target }}"
+  loop: "{{ cleanup_service.paths }}"
+  loop_control:
+    label: "{{ item.target }}"
+  register: cleanup_targets
+  become: true
+
+- name: "{{ cleanup_service.name }}: count the target entries"
+  ansible.builtin.command:
+    cmd: "find {{ item.target }} -mindepth 1 -maxdepth 1"
+  loop: "{{ cleanup_service.paths }}"
+  loop_control:
+    label: "{{ item.target }}"
+  register: cleanup_target_entries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: true
+
+- name: "{{ cleanup_service.name }}: refuse to delete when the target is empty"
+  ansible.builtin.assert:
+    that:
+      - item.stat.isdir | default(false)
+    fail_msg: >-
+      {{ item.item.target }} is not a directory. Nothing was copied there.
+  loop: "{{ cleanup_targets.results }}"
+  loop_control:
+    label: "{{ item.item.target }}"
+
+- name: "{{ cleanup_service.name }}: refuse to delete an empty target"
+  ansible.builtin.assert:
+    that:
+      - cleanup_target_entries.results | map(attribute='stdout') | map('trim') | map('length') | select('gt', 0) | list | length > 0
+    fail_msg: >-
+      {{ cleanup_service.name }}'s new paths hold no files at all:
+      {{ cleanup_service.paths | map(attribute='target') | join(', ') }}.
+      Deleting the source would lose the data.
+
+- name: "{{ cleanup_service.name }}: remove the migrated source directories"
+  ansible.builtin.file:
+    path: "{{ item.legacy }}"
+    state: absent
+  loop: "{{ cleanup_service.paths }}"
+  loop_control:
+    label: "{{ item.legacy }}"
+  become: true

@@ -5,21 +5,27 @@
 #
 #   --tags cleanup                          : migrated sources only
 #   --tags cleanup -e migrate_cleanup_stale=yes : also the dead directories
+#
+# Scope alone is not enough to make this safe. Before deleting a service's source,
+# cleanup proves the container is now mounting the TARGET — i.e. the cutover
+# actually happened — and that the target still holds files. Without that, a
+# `--tags cleanup` run after a scoped migration (or before the converge) would
+# delete the only complete copy of everything it was told to skip.
 
-- name: Remove the migrated source directories
-  ansible.builtin.file:
-    path: "{{ item.legacy }}"
-    state: absent
-  loop: "{{ docker_migrations | map(attribute='paths') | flatten }}"
+- name: Guard and remove each migrated source
+  ansible.builtin.include_tasks: cleanup-service.yml
+  loop: "{{ docker_migrations }}"
   loop_control:
-    label: "{{ item.legacy }}"
-  become: true
+    loop_var: cleanup_service
+    label: "{{ cleanup_service.name }}"
 
 - name: Remove the dead directories
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop: "{{ migrate_stale_paths }}"
+  loop_control:
+    label: "{{ item }}"
   become: true
   when: migrate_cleanup_stale | bool
 

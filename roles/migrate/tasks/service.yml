@@ -33,9 +33,11 @@
 - name: "{{ migrate_service }}: refuse to copy over a live destination"
   ansible.builtin.assert:
     that:
-      - (docker_legacy_root ~ '/' ~ migrate_service) in migrate_current_binds.stdout
+      - migrate_current_binds.stdout.split()
+        | select('match', '^' ~ (docker_legacy_root ~ '/' ~ migrate_service) ~ '(/|$)')
+        | list | length > 0
     fail_msg: >-
-      {{ migrate_service }} no longer mounts anything under {{ docker_legacy_root }}.
+      {{ migrate_service }} no longer mounts {{ docker_legacy_root }}/{{ migrate_service }}.
       It may already be migrated; copying the stale source would overwrite live data.
     quiet: true
   when: migrate_current_binds.rc == 0
@@ -95,6 +97,7 @@
   loop: "{{ migrate_entry.paths }}"
   register: migrate_tgt_entries
   changed_when: false
+  failed_when: false
   check_mode: false
   become: true
 
