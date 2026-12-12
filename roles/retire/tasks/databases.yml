@@ -54,28 +54,33 @@
   loop_control:
     label: "{{ item.user }}"
 
+# `community.mongodb` modules run mongosh on the CONTROLLER, which is not this host
+# and could not reach a loopback-only port anyway. Everything mongo goes through the
+# container, the same way verify.yml reads it back.
 - name: Drop the retired mongo databases
-  community.mongodb.mongodb_shell:
-    login_user: admin
-    login_password: "{{ mongo_initdb_root_password }}"
-    login_database: admin
-    db: "{{ item.name }}"
-    eval: "db.dropDatabase()"
+  ansible.builtin.command:
+    cmd: >-
+      docker exec mongodb mongosh --quiet
+      -u admin -p {{ mongo_initdb_root_password }} --authenticationDatabase admin
+      --eval 'db.getSiblingDB("{{ item.name }}").dropDatabase()'
   loop: "{{ retired_databases.mongo }}"
   loop_control:
     label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
 
 # The users were created in `admin` with roles granted on their own databases, so
-# that is where they are removed from. Targeting the database name would silently
-# remove nothing.
+# that is where they are removed from. Dropping the database does not remove it.
+# The existence test makes a second run a no-op: dropUser on a missing user exits
+# non-zero and would fail the play.
 - name: Drop the retired mongo users
-  community.mongodb.mongodb_user:
-    login_user: admin
-    login_password: "{{ mongo_initdb_root_password }}"
-    login_database: admin
-    database: admin
-    name: "{{ item.user }}"
-    state: absent
+  ansible.builtin.command:
+    cmd: >-
+      docker exec mongodb mongosh --quiet
+      -u admin -p {{ mongo_initdb_root_password }} --authenticationDatabase admin
+      --eval 'if (db.getSiblingDB("admin").getUser("{{ item.user }}")) { db.getSiblingDB("admin").dropUser("{{ item.user }}") }'
   loop: "{{ retired_databases.mongo }}"
   loop_control:
     label: "{{ item.user }}"
+  changed_when: false
+  no_log: true

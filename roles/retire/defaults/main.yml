@@ -13,6 +13,7 @@ retired_containers:
   - librechat-rag      # its RAG API
   - qdrant             # vector store, only for librechat-rag
   - fizzy-mcp          # MCP bridge; fizzy itself stays
+  - meilisearch        # only consumer on the host was librechat's SEARCH=true
 
 retired_volumes:
   - feb3223a0d5eed55b43d2082a8af83a4543cf1cff6e4c5927ed8c0eb92a657a1  # fn's /var/lib/docker
@@ -34,6 +35,9 @@ retired_paths:
   - "{{ docker_legacy_root }}/zot"
   - "{{ docker_legacy_root }}/librechat"
   - "{{ docker_legacy_root }}/qdrant"
+  # Meilisearch was migrated to the pool in phase 1, so its data is not a legacy
+  # path like the rest of this list.
+  - "{{ docker_data_root }}/meilisearch"
 
 # Empty before this runs; networks.yml asserts that rather than assuming it.
 retired_networks:
