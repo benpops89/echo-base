@@ -14,6 +14,10 @@ retired_containers:
   - qdrant             # vector store, only for librechat-rag
   - fizzy-mcp          # MCP bridge; fizzy itself stays
   - meilisearch        # only consumer on the host was librechat's SEARCH=true
+  # Exited since the app was retired and gated off by comfyui_enabled. Its data was
+  # deleted in the phase-1 cleanup; the container itself kept generating a caddy
+  # route for a service that does not exist.
+  - comfyui
 
 retired_volumes:
   - feb3223a0d5eed55b43d2082a8af83a4543cf1cff6e4c5927ed8c0eb92a657a1  # fn's /var/lib/docker
