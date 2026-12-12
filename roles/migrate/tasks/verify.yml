@@ -1,2 +1,79 @@
 ---
-# Filled in by the migration plan, Task 8.
+# Post-converge checks. Run AFTER coruscant.yml has recreated the containers on
+# their new binds, never before: every check below reads the live service.
+#
+#   fnox exec -- ansible-playbook migrate-data.yml -e migrate_confirm=yes --tags verify
+
+- name: Read each container's mount sources
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect {{ item }}
+      --format '{% raw %}{{range .Mounts}}{{.Source}} {{end}}{% endraw %}'
+  loop: "{{ docker_migrations | map(attribute='name') | list }}"
+  register: migrate_verify_binds
+  changed_when: false
+  check_mode: false
+
+- name: Assert every container now mounts from a pool
+  ansible.builtin.assert:
+    that:
+      - item.stdout is search(docker_data_root) or item.stdout is search(media_data_root)
+      - docker_legacy_root not in item.stdout
+    fail_msg: >-
+      {{ item.item }} still mounts {{ item.stdout }} — the converge has not
+      repointed it, or the role disagrees with the migration table.
+  loop: "{{ migrate_verify_binds.results }}"
+
+- name: Read postgres's user tables in the readeck database
+  ansible.builtin.command:
+    cmd: >-
+      docker exec postgres psql -U postgres -d readeck -tAc
+      "select count(*) from pg_stat_user_tables"
+  register: migrate_pg_tables
+  changed_when: false
+  check_mode: false
+
+- name: Assert readeck's schema survived
+  ansible.builtin.assert:
+    that:
+      - migrate_pg_tables.stdout | trim | int >= 8
+    fail_msg: >-
+      postgres serves only {{ migrate_pg_tables.stdout | trim }} user tables in
+      the readeck database (8 before the move). It may have run initdb on an
+      empty directory.
+
+- name: Count mongodb's databases
+  ansible.builtin.command:
+    cmd: >-
+      docker exec mongodb mongosh --quiet -u admin
+      -p {{ mongo_initdb_root_password }} --eval
+      "db.adminCommand({listDatabases:1}).databases.length"
+  register: migrate_mongo_dbs
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Assert the librechat database is still there
+  ansible.builtin.assert:
+    that:
+      - migrate_mongo_dbs.stdout | trim | int >= 3
+    fail_msg: >-
+      mongodb lists {{ migrate_mongo_dbs.stdout | trim }} databases; it had 3.
+    quiet: true
+
+- name: Count Open WebUI's users
+  ansible.builtin.command:
+    cmd: >-
+      docker exec openwebui python -c
+      "import sqlite3;print(sqlite3.connect('/app/backend/data/webui.db').execute('select count(*) from user').fetchone()[0])"
+  register: migrate_webui_users
+  changed_when: false
+  check_mode: false
+
+- name: Assert Open WebUI kept its users
+  ansible.builtin.assert:
+    that:
+      - migrate_webui_users.stdout | trim | int >= 1
+    fail_msg: >-
+      Open WebUI's webui.db has {{ migrate_webui_users.stdout | trim }} users.
+      Either the copy missed it or the container started on an empty directory.

@@ -1,2 +1,31 @@
 ---
-# Filled in by the migration plan, Task 8.
+# Removes the directories the migration copied FROM. Every path is named in
+# docker_migrations or migrate_stale_paths, so there is no delete-everything loop
+# to get wrong: eleven unmanaged containers keep live data in the same tree.
+#
+#   --tags cleanup                          : migrated sources only
+#   --tags cleanup -e migrate_cleanup_stale=yes : also the dead directories
+
+- name: Remove the migrated source directories
+  ansible.builtin.file:
+    path: "{{ item.legacy }}"
+    state: absent
+  loop: "{{ docker_migrations | map(attribute='paths') | flatten }}"
+  loop_control:
+    label: "{{ item.legacy }}"
+  become: true
+
+- name: Remove the dead directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ migrate_stale_paths }}"
+  become: true
+  when: migrate_cleanup_stale | bool
+
+- name: Say what was left alone
+  ansible.builtin.debug:
+    msg: >-
+      Kept: {{ migrate_stale_paths | join(', ') }}. Re-run with
+      -e migrate_cleanup_stale=yes to remove them.
+  when: not (migrate_cleanup_stale | bool)

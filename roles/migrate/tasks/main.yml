@@ -66,7 +66,10 @@
   tags: ['migrate']
 
 - name: Migrate container data
-  ansible.builtin.include_tasks: service.yml
+  ansible.builtin.include_tasks:
+    file: service.yml
+    apply:
+      tags: ['migrate']
   loop: "{{ migrate_services if (migrate_services | length > 0) else (docker_migrations | map(attribute='name') | list) }}"
   loop_control:
     loop_var: migrate_service
@@ -81,9 +84,15 @@
   tags: ['migrate']
 
 - name: Verify the services came back with their data
-  ansible.builtin.include_tasks: verify.yml
+  ansible.builtin.include_tasks:
+    file: verify.yml
+    apply:
+      tags: ['verify']
   tags: ['verify', 'never']
 
 - name: Clean up the old directories
-  ansible.builtin.include_tasks: cleanup.yml
+  ansible.builtin.include_tasks:
+    file: cleanup.yml
+    apply:
+      tags: ['cleanup']
   tags: ['cleanup', 'never']
