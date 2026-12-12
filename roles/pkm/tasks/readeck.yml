@@ -1,8 +1,12 @@
 ---
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/readeck/{{ item }}"
+    path: "{{ docker_data_root }}/readeck/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - data
 
@@ -13,7 +17,7 @@
     state: started
     restart_policy: always
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/readeck/data:/readeck"
+      - "{{ docker_data_root }}/readeck/data:/readeck"
     env:
       READECK_DATABASE_SOURCE: "postgres://readeck:{{ readeck_db_password }}@postgres:5432/readeck"
       READECK_LOG_LEVEL: info

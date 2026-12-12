@@ -1,8 +1,12 @@
 ---
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/meilisearch/{{ item }}"
+    path: "{{ docker_data_root }}/meilisearch/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - data
 
@@ -17,7 +21,7 @@
         aliases:
           - meilisearch
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/meilisearch/data:/meili_data"
+      - "{{ docker_data_root }}/meilisearch/data:/meili_data"
     env:
       MEILI_NO_ANALYTICS: "true"
       MEILI_MASTER_KEY: "{{ meili_master_key }}"

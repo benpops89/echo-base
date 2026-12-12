@@ -14,8 +14,12 @@
 
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/openwebui"
+    path: "{{ docker_data_root }}/openwebui"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
 
 - name: Run the OpenWebUI docker container
   community.docker.docker_container:
@@ -24,7 +28,7 @@
     state: started
     restart_policy: always
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/openwebui:/app/backend/data"
+      - "{{ docker_data_root }}/openwebui:/app/backend/data"
     env:
       # Ansible owns Open WebUI's settings. Without this, the environment only
       # seeds webui.db on first boot and the database wins afterwards; with it

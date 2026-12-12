@@ -1,8 +1,12 @@
 ---
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/mongodb/{{ item }}"
+    path: "{{ docker_data_root }}/mongodb/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - data
 
@@ -13,7 +17,7 @@
     state: started
     restart_policy: always
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/mongodb/data:/data/db"
+      - "{{ docker_data_root }}/mongodb/data:/data/db"
     env:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: "{{ mongo_initdb_root_password }}"

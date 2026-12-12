@@ -7,8 +7,12 @@
 
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/campfire/{{ item }}"
+    path: "{{ docker_data_root }}/campfire/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - data
 
@@ -19,7 +23,7 @@
     state: started
     restart_policy: always
     volumes:
-      - "{{ ansible_facts['env']['HOME'] }}/docker/campfire/data:/rails/storage"
+      - "{{ docker_data_root }}/campfire/data:/rails/storage"
     env:
       SECRET_KEY_BASE: "{{ campfire_secret_base_key }}"
       DISABLE_SSL: "true"

@@ -1,8 +1,12 @@
 ---
 - name: Create folder to store data
   ansible.builtin.file:
-    path: "{{ ansible_facts['env']['HOME'] }}/docker/kestra/{{ item }}"
+    path: "{{ docker_data_root }}/kestra/{{ item }}"
     state: directory
+    owner: "0"
+    group: "0"
+    mode: "0755"
+  become: true
   loop:
     - storage
     - tmp
@@ -18,9 +22,9 @@
     user: root
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
-      - "{{ ansible_facts['env']['HOME'] }}/docker/kestra/storage:/app/storage"
-      - "{{ ansible_facts['env']['HOME'] }}/docker/kestra/tmp:/tmp"
-      - "{{ ansible_facts['env']['HOME'] }}/docker/kestra/data:/data"
+      - "{{ docker_data_root }}/kestra/storage:/app/storage"
+      - "{{ docker_data_root }}/kestra/tmp:/tmp"
+      - "{{ docker_data_root }}/kestra/data:/data"
     env:
       KESTRA_CONFIGURATION: |
         kestra:
