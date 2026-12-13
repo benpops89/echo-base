@@ -31,7 +31,8 @@ host-specific values live in `host_vars/`.
 ├── mise.toml            # Tool versions and task shortcuts
 ├── prek.toml            # Git hooks: secret scanning, lint, format
 ├── fnox.toml            # Secret references resolved from Proton Pass
-└── docs/                # Design and implementation notes
+├── docs/                # Design and implementation notes
+└── AGENTS.md            # Conventions for anyone (human or agent) changing this repo
 ```
 
 ## Roles
@@ -87,6 +88,82 @@ deliberately not imported by `coruscant.yml`.
 Web-facing roles combine their own `caddy.*` labels with `caddy_common_labels` from
 `group_vars/all/main.yml`, which is the only place the Cloudflare DNS challenge is
 defined. No role carries the token, and none writes caddy labels by hand.
+
+## Future work
+
+Known gaps, roughly in the order they are worth doing. Nothing here is a
+commitment; it is the list of things we know are missing rather than things we
+have forgotten.
+
+### Backups — the biggest gap
+
+There are **no ZFS snapshots and no backup tooling** anywhere in this repo or on
+the host: `zfs list -t snapshot` is empty and neither sanoid, restic nor borg is
+installed. Thirteen containers keep their state on the pools, and ZFS mirrors
+protect that against a disk failing. Nothing protects it against a bad converge,
+a dropped database or a wrong `rsync` — all of which have happened during
+development.
+
+- **Offsite, to Cloudflare R2**, via a UI over rustic. R2 credentials already
+  exist in `fnox.toml` (`TF_VAR_cloudflare_r2_token`, `..._account_id`), so no new
+  account is needed. Covers the irreplaceable state: `postgres`, `mongodb`,
+  `unifi`, `kestra`, `readeck`, `fizzy`.
+- **Snapshots as the cheap half**, independent of the above: sanoid on
+  `ssdpool/docker` and the `hddpool` datasets turns "restore from last night" into
+  "roll back five minutes" and is the thing that makes a risky change safe to
+  make. Snapshots are not backups — same disks — and the two are worth having
+  separately.
+- A **restore path that has been tested**. A backup nobody has restored from is a
+  hypothesis.
+
+### Security follow-ups
+
+- **Rotate the Cloudflare API token.** It was printed in a chat transcript on
+  2026-12-12 while unifi's mongo credential was being moved into Proton Pass. It
+  also lives in every web-facing container's labels by necessity — that is how
+  caddy-docker-proxy works — so rotation is cheap and worth doing once.
+- **Rotate unifi's mongo password.** Same transcript, same date, deliberately
+  deferred. `mongodb_user` no longer updates passwords on every run, so this needs
+  one run with `-e mongodb_update_password=always` after changing the vault value.
+- **The Docker engine is unmanaged.** `geerlingguy.docker` sits in
+  `requirements.yml` and no playbook uses it; the engine was installed by hand.
+  Fine until the host is rebuilt.
+
+### Service follow-ups
+
+- **Kestra's storage backend.** It runs on embedded H2 inside its container, with
+  its data directory on the pool — which works, but the postgres provisioning that
+  existed for it was never wired up and has been removed. Decide: H2 and own it, or
+  postgres and configure it.
+- **Jellyfin has no GPU.** It runs under `runc` with no device requests, so
+  transcoding is CPU and its `NVIDIA_DRIVER_CAPABILITIES` env is vestigial. Worth
+  revisiting deliberately, with a test: a second workload on the card that
+  `llama-router` already occupies.
+- **`nvidia` overwrites `/etc/apt/sources.list` wholesale.** A template of the
+  whole file is a blunt instrument; drop-in files under
+  `/etc/apt/sources.list.d/` would not fight anything else that manages apt.
+- **A `test` database in postgres** that nobody can attribute. Harmless, but it is
+  the kind of thing that should have a known parent or not exist.
+
+### Operational visibility
+
+- **Nothing watches the host.** During the refactor a crash-looping container
+  answered `502` at the proxy and was found by hand, and a route that pointed at a
+  container name which never resolved (`fn.poppylabs.dev` → `fnserver:8080`, now
+  retired with the rest of that service) had been failing for months before anyone
+  noticed. Uptime checks on the eight published hostnames, plus container-health
+  and pool-capacity alerts, would have caught all three.
+- **No CI.** `prek` hooks run locally — `--syntax-check`, `ansible-lint`,
+  `gitleaks`, `tofu fmt` — and that is the whole safety net. A workflow running
+  the same four checks on push would cost nothing.
+
+### Structure that is deliberately deferred
+
+- **`migrate` is a permanent one-shot.** It has run, but it stays because the next
+  host needs the same move and the guards are what make it safe. If that stops
+  being true, delete it.
+- **`tungol` is a stub.** Its playbook pings the VPS and does nothing else; the
+  host is in the inventory and not managed.
 
 ## Infrastructure
 
@@ -164,6 +241,10 @@ Run them across the repository at any time:
 ```bash
 prek run --all-files
 ```
+
+They check that the code is well-formed, not that the host agrees with it. There
+is no CI, and `--check` is not a reliable "nothing changed" signal (see
+`AGENTS.md`); acceptance for a change is observing the host.
 
 Secret scanning uses [gitleaks](https://github.com/gitleaks/gitleaks). Rules live
 in `.gitleaks.toml`, which extends the default ruleset with a
