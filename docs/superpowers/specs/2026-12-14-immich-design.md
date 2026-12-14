@@ -1,7 +1,19 @@
 # Immich — Design
 
 **Date:** 2026-12-14
-**Status:** Draft for approval
+**Status:** Implemented and verified 2026-12-14 (plan:
+`docs/superpowers/plans/2026-12-14-immich.md`). Verified on the host: four
+`hddpool/immich*` datasets each report themselves from `findmnt`; Postgres runs the
+vchord image with `shared_preload_libraries=vchord,vector` and readeck's data
+intact; the caddy route set grew from eight hostnames to nine with
+`photos.poppylabs.dev`; a full converge is `changed=0` with identical container
+IDs; the CUDA variant was converged and reverted with llama-router's container ID
+unchanged.
+**Deviations:** Immich v3.4.2 has no TOTP 2FA — passkeys are the second factor and
+can only be enrolled at the published origin, so the first publish is
+password-only until that is done. An empty library is still allowed by one flag
+until the first photo arrives, because the guard (correctly) ignores Immich's
+`.immich` marker files.
 **Depends on:** `2026-12-12-per-tool-roles-design.md` (the per-tool role shape this
 follows) and the caddy label contract in `AGENTS.md`.
 
