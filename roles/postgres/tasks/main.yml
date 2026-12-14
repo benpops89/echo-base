@@ -100,7 +100,7 @@
 # fail quietly, it silently replaces a live password with ''. The superuser secret
 # being present is what lets the connection through, which is why this assert checks
 # every user's own password rather than relying on the login to fail.
-- name: Assert every postgres user has a password before touching them
+- name: Assert every postgres user has a password (add it to Proton Pass, run via fnox exec)
   tags: ['postgres']
   ansible.builtin.assert:
     that:
