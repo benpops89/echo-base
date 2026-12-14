@@ -1,0 +1,120 @@
+---
+# A plain directory here passes the playbook's pool guard (the nearest existing
+# parent is zfs) and silently makes the datasets ordinary folders, which is the
+# difference between a restorable library and a backup that excludes it.
+- name: Find the mountpoint backing each Immich path
+  tags: ['immich']
+  ansible.builtin.command:
+    cmd: findmnt -n -o TARGET --target {{ item }}
+  loop:
+    - "{{ immich_data_path }}"
+    - "{{ immich_data_path }}/library"
+    - "{{ immich_data_path }}/upload"
+    - "{{ immich_data_path }}/backups"
+  register: immich_mounts
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert every Immich path is its own dataset
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - item.stdout == item.item
+    fail_msg: >-
+      {{ item.item }} is not a mountpoint (findmnt returned '{{ item.stdout }}').
+      Run `mise run coruscant -- --tags storage` first, or the library lands on a
+      plain directory inside hddpool/immich and the backup split means nothing.
+  loop: "{{ immich_mounts.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Create the Immich data directories
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_paths:
+      - "{{ immich_data_path }}"
+      - "{{ immich_model_cache_path }}"
+    docker_dir_owner: "0"
+    docker_dir_group: "0"
+  tags: ['immich']
+
+- name: Count Immich's stored assets
+  tags: ['immich']
+  ansible.builtin.command:
+    cmd: >-
+      find {{ immich_data_path }}/library {{ immich_data_path }}/upload
+      -mindepth 1 -maxdepth 1 ! -name .immich
+  register: immich_data_entries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse to start Immich on an empty library
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - immich_data_entries.stdout_lines | default([]) | length > 0 or (immich_allow_empty_data | bool)
+    fail_msg: >-
+      {{ immich_data_path }}/library and /upload are both empty. Every original
+      photo and video lives there; Immich would start as a fresh instance and the
+      existing library would be orphaned. Restore the datasets, or set
+      immich_allow_empty_data=true on a first converge only.
+
+- name: Assert the Immich secrets are present
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - immich_db_password | default('') | length > 0
+      - valkey_password | default('') | length > 0
+    fail_msg: >-
+      immich_db_password or valkey_password is empty. Add them in Proton Pass,
+      reference them from fnox.toml, and run the playbook via `fnox exec -- ...`.
+  no_log: true
+
+- name: Run the Immich server container
+  tags: ['immich']
+  community.docker.docker_container:
+    name: immich-server
+    image: "ghcr.io/immich-app/immich-server:{{ immich_version }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ immich_data_path }}:/data"
+    env:
+      TZ: Europe/London
+      DB_HOSTNAME: postgres
+      DB_USERNAME: immich
+      DB_DATABASE_NAME: immich
+      DB_PASSWORD: "{{ immich_db_password }}"
+      REDIS_HOSTNAME: valkey
+      REDIS_PASSWORD: "{{ valkey_password }}"
+      # | string: the default is an int, and the module rejects non-string env values.
+      REDIS_DBINDEX: "{{ immich_redis_dbindex | string }}"
+      IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
+    device_requests: "{{ [{'driver': 'nvidia', 'count': -1, 'capabilities': [['gpu']]}] if immich_hw_transcoding | bool else omit }}"
+    # Loopback only, and only while bootstrapping: the tunnel that creates the owner
+    # account needs a host port to land on.
+    published_ports: "{{ ['127.0.0.1:2283:2283'] if immich_bootstrap_access | bool else omit }}"
+    # Dicts, not names: this community.docker version parses bare strings through
+    # the key=value path and fails with 'dictionary requested'. Every other role
+    # in the repo uses the dict form for the same reason.
+    networks: "{{ [{'name': 'app'}, {'name': 'caddy'}] if immich_publish | bool else [{'name': 'app'}] }}"
+    labels: "{{ caddy_common_labels | combine(immich_caddy_labels) if immich_publish | bool else {} }}"
+
+- name: Run the Immich machine learning container
+  tags: ['immich']
+  community.docker.docker_container:
+    name: immich-machine-learning
+    image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_version }}{{ immich_ml_variant }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ immich_model_cache_path }}:/cache"
+    env:
+      TZ: Europe/London
+    device_requests: "{{ [{'driver': 'nvidia', 'count': -1, 'capabilities': [['gpu']]}] if immich_ml_variant == '-cuda' else omit }}"
+    networks:
+      - name: app

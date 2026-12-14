@@ -1,0 +1,37 @@
+---
+# Immich v3.4.2. The machine learning image tag decides the device: v3 has no
+# MACHINE_LEARNING_DEVICE env var, so "" runs on CPU and "-cuda" on the GPU. The
+# GPU is only for the one-off backfill, with llama-router stopped; steady state is
+# CPU, so a trickle of phone uploads takes no VRAM from the router.
+immich_version: v3.4.2
+immich_ml_variant: ""
+
+immich_data_path: "{{ media_data_root }}/immich"
+immich_model_cache_path: "{{ docker_data_root }}/immich/model-cache"
+
+# Publishing gates the caddy label and network. The bootstrap converge sets it
+# false: Immich gives admin to whoever loads the setup page first, and the
+# wildcard DNS already resolves.
+immich_publish: true
+
+# NVENC for video transcoding, independent of the ML variant: it costs ~0.4 GB and
+# only while a video is transcoded, where ML holds VRAM across jobs. The first
+# thing to turn off if the GPU shows contention.
+immich_hw_transcoding: true
+
+# Publishes 2283 on the host's loopback so the owner account can be created through
+# an SSH tunnel before any route exists. Nothing else needs a host port: caddy
+# reaches the container over the caddy network. Set by -e on the bootstrap converge
+# only; the steady state is false.
+immich_bootstrap_access: false
+
+# Set true for the very first converge on a host with no history; from then on an
+# empty library is a failure, not a fresh start.
+immich_allow_empty_data: false
+
+# Shared valkey. Index 0 is reserved for immich in roles/valkey/defaults/main.yml.
+immich_redis_dbindex: 0
+
+immich_caddy_labels:
+  caddy: photos.poppylabs.dev
+  caddy.reverse_proxy: immich-server:2283

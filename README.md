@@ -55,6 +55,7 @@ host-specific values live in `host_vars/`.
 | `readeck`    | Readeck read-later                                   |
 | `fizzy`      | Fizzy issue tracking                                 |
 | `jellyfin`   | Jellyfin media server                                |
+| `immich`     | Immich photos and videos                             |
 | `unifi`      | UniFi network controller                             |
 | `migrate`    | One-off container data migration (never in `coruscant.yml`) |
 

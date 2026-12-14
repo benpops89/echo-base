@@ -55,3 +55,15 @@ storage_zfs_datasets:
       atime: "off"
   - name: hddpool/media/movies
   - name: hddpool/media/tvshows
+  # Immich. The originals live in their own datasets so the future offsite job can
+  # take library/upload/backups and skip thumbs and transcodes, which are
+  # regenerable. Photos and video are already compressed: recordsize 1M and no
+  # compression, like the media datasets above.
+  - name: hddpool/immich
+    extra_zfs_properties:
+      compression: "off"
+      recordsize: 1M
+      atime: "off"
+  - name: hddpool/immich/library
+  - name: hddpool/immich/upload
+  - name: hddpool/immich/backups

@@ -5,47 +5,45 @@
     # Every container's data now lives below one of these. Anything landing on a
     # non-zfs filesystem is landing on / — which on this host is a single NVMe
     # volume with the operating system on it, and for the media pair means up to
-    # 65 GB of working space.
+    # 65 GB of working space. `dataset` is what the guard below asks about: the
+    # path alone cannot tell a new dataset from an unmounted one.
     container_data_roots:
-      - { path: "{{ docker_data_root }}", pool: ssdpool }
-      - { path: "{{ media_data_root }}/makemkv", pool: hddpool }
-      - { path: "{{ media_data_root }}/handbrake", pool: hddpool }
+      - { path: "{{ docker_data_root }}", dataset: ssdpool/docker }
+      - { path: "{{ media_data_root }}/makemkv", dataset: hddpool/makemkv }
+      - { path: "{{ media_data_root }}/handbrake", dataset: hddpool/handbrake }
+      - { path: "{{ media_data_root }}/immich", dataset: hddpool/immich }
 
   pre_tasks:
     # Guard, not policy: the pools are per-host hardware, so a host without them
-    # imported is a fresh build and nothing here should block it. A host WITH the
-    # pool imported but the dataset unmounted is the dangerous case, and it is
-    # caught before the first role creates a directory.
-    - name: Read the imported ZFS pools
+    # imported is a fresh build and nothing here should block it. The question is
+    # about the dataset, not the path: a path that does not exist is a dataset the
+    # storage role has not created yet — allowed, because a first converge has to
+    # start somewhere. A dataset that exists but is not mounted is the dangerous
+    # case, and the two look identical from the path alone.
+    - name: Find the mount state of each container data root's dataset
       ansible.builtin.command:
-        cmd: zpool list -H -o name
-      register: imported_pools
-      changed_when: false
-      check_mode: false
-      tags: ['always']
-
-    - name: Find the filesystem behind each container data root
-      ansible.builtin.command:
-        cmd: "findmnt -n -o FSTYPE --target {{ item.path }}"
+        cmd: "zfs list -H -o mounted,mountpoint -t filesystem {{ item.dataset }}"
       loop: "{{ container_data_roots }}"
       loop_control:
         label: "{{ item.path }}"
-      register: root_filesystems
+      register: root_datasets
       changed_when: false
       failed_when: false
       check_mode: false
       tags: ['always']
 
-    - name: Refuse to create container data outside the pools
+    - name: Refuse to create container data while its dataset is unmounted
       ansible.builtin.assert:
         that:
-          - item.stdout == 'zfs' or item.item.pool not in imported_pools.stdout_lines
+          # Absent dataset: a fresh build. Present and mounted at the expected
+          # path: the normal case.
+          - item.rc != 0 or (item.stdout.split()[0] == 'yes' and item.stdout.split()[1] == item.item.path)
         fail_msg: >-
-          {{ item.item.path }} resolves to '{{ item.stdout }}', not zfs, while pool
-          {{ item.item.pool }} is imported. The pool is not mounted: starting the
-          roles now would build container data on / instead. Mount it, or run
+          {{ item.item.dataset }} reads '{{ item.stdout }}', not
+          'yes {{ item.item.path }}'. The dataset is not mounted there: starting
+          the roles now would build container data on / instead. Mount it, or run
           --tags storage first.
-      loop: "{{ root_filesystems.results }}"
+      loop: "{{ root_datasets.results }}"
       loop_control:
         label: "{{ item.item.path }}"
       tags: ['always']
@@ -69,4 +67,5 @@
     - readeck
     - fizzy
     - jellyfin
+    - immich
     - unifi
