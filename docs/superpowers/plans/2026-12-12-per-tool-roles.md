@@ -196,7 +196,7 @@ cp roles/ai/templates/presets.ini.j2 roles/llama_router/templates/
 cp roles/ai/handlers/main.yml      roles/llama_router/handlers/
 ```
 
-Move `llama.yml` → `roles/llama_router/tasks/main.yml` and the llama half of the defaults (image pin, data root, port, model, expert placement, batches, thinking default, spec depth, mmproj, image tokens, ctx size). Keep the `findmnt` probe's `check_mode: false`, its comment, and the assert message. Container keeps `networks: [{name: ai}]`. **Tag stays `llama`**, because `--tags llama` is what has always worked. The template task keeps `notify: Restart llama-router`.
+Move `llama.yml` → `roles/llama_router/tasks/main.yml` and the llama half of the defaults (image pin, data root, port, model, expert placement, batches, thinking default, spec depth, mmproj, image tokens, ctx size). Keep the `findmnt` probe's `check_mode: false`, its comment, and the assert message. Container keeps `networks: [{name: ai}]`. **Tag stays `llama`**, because `--tags llama` is what has always worked. (Later retagged to `llama_router` — see `fix(llama_router): tag its tasks with its own name`.) The template task keeps `notify: Restart llama-router`.
 
 - [ ] **Step 2: `roles/openwebui`**
 

@@ -68,7 +68,7 @@ mise run coruscant -- --tags readeck
 converges one service. Host concerns (`storage`, `nvidia`) and the one-shot
 `migrate` are the exceptions: they are not tools and are not tagged per service.
 
-Two networks: `app` for every tool, and `caddy` for the proxy plus the eight
+Two networks: `app` for every tool, and `caddy` for the proxy plus the nine
 services it publishes. Databases are declared where the database lives — a tool
 that needs one adds itself to `roles/postgres/defaults/main.yml` or
 `roles/mongodb/defaults/main.yml`, because a role cannot register a schema with
@@ -186,7 +186,7 @@ development.
   answered `502` at the proxy and was found by hand, and a route that pointed at a
   container name which never resolved (`fn.poppylabs.dev` → `fnserver:8080`, now
   retired with the rest of that service) had been failing for months before anyone
-  noticed. Uptime checks on the eight published hostnames, plus container-health
+  noticed. Uptime checks on the nine published hostnames, plus container-health
   and pool-capacity alerts, would have caught all three.
 - **No CI.** `prek` hooks run locally — `--syntax-check`, `ansible-lint`,
   `gitleaks`, `tofu fmt` — and that is the whole safety net. A workflow running

@@ -33,13 +33,20 @@ A tool role is named after its container and tagged with its own name, so
 `mise run coruscant -- --tags readeck` converges one service.
 
 **Two networks.** `app` carries every tool; `caddy` carries the proxy and the
-eight services it publishes. There is no per-area network and no reason to add
+nine services it publishes. There is no per-area network and no reason to add
 one — a service that talks to another reaches it by name on `app`.
 
 **Data never lives in `$HOME`.** `docker_data_root` (`/ssdpool/docker`) holds
 application state as plain directories under one dataset; `media_data_root`
 (`/hddpool`) holds one dataset per media tool plus the library Jellyfin reads
 read-only. Datasets are declared in `host_vars/coruscant.yml`, not in a role.
+
+The playbook's pool guard (`container_data_roots` in `coruscant.yml`) asks the
+*dataset*, not the path: an absent dataset is allowed (the storage role has not
+created it yet), a dataset present but not mounted at its path is refused before
+any role creates a directory. A path on `/` whose dataset is missing is
+indistinguishable from a first build and is what the storage role's own converge
+is for.
 
 ## Conventions
 
@@ -88,10 +95,13 @@ that references a role that does not exist yet.
   runs as 999 and chowns its own dbpath; `fizzy` runs as 1000; caddy, jellyfin and
   unifi's config use 1000 (unifi's config group is 911). Root-owned directories
   produce SQLite "readonly database" crashes and endless `changed` reports.
-- **Guard the data you must not lose.** `caddy`, `jellyfin` and `unifi` refuse to
-  start when their data directory is empty, with an `*_allow_empty_data` escape
-  hatch for a genuinely new host. A converge against an empty directory is a
-  factory reset: re-issued certificates, a library gone, a network to re-adopt.
+- **Guard the data you must not lose.** `caddy`, `jellyfin`, `unifi` and `immich`
+  refuse to start when their data directory is empty, with an
+  `*_allow_empty_data` escape hatch for a genuinely new host. A converge against an
+  empty directory is a factory reset: re-issued certificates, a library gone, a
+  network to re-adopt. `host_vars` carries the flag for a bootstrapped-but-empty
+  library so a plain converge stays green, and flipping it back after the first
+  backup is a visible diff.
 
 ### Caddy
 
@@ -186,7 +196,7 @@ that interpolates it moves with it.
   ```
 
   A recreated container has a new ID. Anything else is a guess dressed as a test.
-- **Prove routes by set, not by eye.** The eight published hostnames come from
+- **Prove routes by set, not by eye.** The nine published hostnames come from
   caddy's live config:
 
   ```bash
