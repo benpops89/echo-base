@@ -1,40 +1,33 @@
 ---
-# Read-only probes, before anything is stopped. The first asks the running cluster
-# where its data lives; the second, after the swap below, asks whether the new image
-# can serve Immich's vectors. A wrong PGDATA would leave postgres unable to find its
-# data with readeck already down; a missing vchord would leave Immich unable to boot.
-- name: Check whether the postgres container is running
+# Read-only probe, before anything is stopped. The cluster's data directory is read
+# from the volume, not from the running server: a stopped or crashed container is
+# exactly the state a bad swap starts from, and asking the server would skip the
+# check precisely then. A wrong PGDATA would leave postgres unable to find its data
+# with readeck already down.
+- name: Find the cluster version files in the postgres volume
   tags: ['postgres']
   ansible.builtin.command:
-    cmd: >-
-      docker inspect -f "{% raw %}{{.State.Running}}{% endraw %}" postgres
-  register: postgres_running
+    cmd: find {{ postgres_data_root }} -maxdepth 3 -name PG_VERSION
+  register: postgres_pg_version_files
   changed_when: false
   failed_when: false
   check_mode: false
-
-- name: Read the running cluster's data directory
-  tags: ['postgres']
-  ansible.builtin.command:
-    cmd: docker exec postgres psql -U postgres -tAc "show data_directory"
-  register: postgres_data_directory
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when: postgres_running.stdout | default('') == 'true'
 
 - name: Refuse to swap the image under a cluster with a different PGDATA
   tags: ['postgres']
   ansible.builtin.assert:
     that:
-      - postgres_data_directory.stdout | trim == '/var/lib/postgresql/18/docker'
+      # No version file at all is an empty volume: the first converge, where the
+      # image initialises the cluster itself.
+      - postgres_pg_version_files.stdout_lines | default([]) | length == 0
+        or (postgres_data_root ~ '/18/docker/PG_VERSION') in postgres_pg_version_files.stdout_lines
     fail_msg: >-
-      The running cluster keeps its data in
-      '{{ postgres_data_directory.stdout | trim }}', not
-      /var/lib/postgresql/18/docker, which is the vchord image's PGDATA. Starting
-      it would show readeck an empty database. Dump and restore instead of
-      swapping the image.
-  when: postgres_running.stdout | default('') == 'true'
+      {{ postgres_data_root }} holds PG_VERSION at
+      {{ postgres_pg_version_files.stdout_lines | join(', ') }}, not at
+      /18/docker/PG_VERSION, which is where the vchord image expects the cluster
+      (PGDATA=/var/lib/postgresql/18/docker). Starting it would initialise a second,
+      empty cluster beside the real one and readeck would lose its database. Dump
+      and restore instead of swapping the image.
 
 # import_role, not include_role: tags on an include_role are NOT inherited by the
 # included task (and `apply:` is rejected outright for include_role on ansible-core
@@ -45,7 +38,7 @@
     name: docker
     tasks_from: directory
   vars:
-    docker_dir_path: "{{ docker_data_root }}/postgres/data"
+    docker_dir_path: "{{ postgres_data_root }}"
     docker_dir_owner: "0"
     docker_dir_group: "0"
   tags: ['postgres']
@@ -58,7 +51,7 @@
     state: started
     restart_policy: always
     volumes:
-      - "{{ docker_data_root }}/postgres/data:/var/lib/postgresql"
+      - "{{ postgres_data_root }}:/var/lib/postgresql"
     env:
       POSTGRES_PASSWORD: "{{ postgres_password }}"
 

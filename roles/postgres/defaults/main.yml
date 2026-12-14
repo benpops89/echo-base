@@ -6,6 +6,11 @@
 # preload fails: pgvector/pgvector:0.8.1-pg18-trixie
 postgres_image: tensorchord/vchord-postgres:pg18-v1.1.1
 
+# The cluster's volume. The image's PGDATA is /var/lib/postgresql/18/docker inside
+# it; the guard in tasks/main.yml reads PG_VERSION from here rather than asking a
+# running server, so a stopped container cannot skip the check.
+postgres_data_root: "{{ docker_data_root }}/postgres/data"
+
 # The standing convention: a tool that needs a database edits this file, never its
 # own role. A role cannot register a database with another role at play time, which
 # is the same reason caddy_common_labels lives in group_vars.
