@@ -59,6 +59,7 @@
     - caddy
     - postgres
     - mongodb
+    - valkey
     - llama_router
     - openwebui
     - kestra

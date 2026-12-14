@@ -45,6 +45,7 @@ host-specific values live in `host_vars/`.
 | `caddy`      | caddy-docker-proxy: HTTPS ingress for every site     |
 | `postgres`   | PostgreSQL, and the schemas every tool asks for      |
 | `mongodb`    | MongoDB, and the schemas every tool asks for         |
+| `valkey`     | Valkey key-value store, and who owns which DB index  |
 | `llama_router` | llama.cpp router (Qwen4-35B-A3B)                   |
 | `openwebui`  | Open WebUI chat                                      |
 | `kestra`     | Kestra orchestration                                 |

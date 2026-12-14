@@ -1,0 +1,52 @@
+---
+- name: Create the valkey data directory
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_path: "{{ valkey_data_path }}"
+    docker_dir_owner: "999"
+    docker_dir_group: "999"
+  tags: ['valkey']
+
+# A blank password would accept anything on the app network, and the container
+# would look healthy while doing it.
+- name: Assert the valkey password is present
+  tags: ['valkey']
+  ansible.builtin.assert:
+    that:
+      - valkey_password | default('') | length > 0
+    fail_msg: >-
+      valkey_password is empty. Add a password to the valkey item in Proton Pass,
+      reference it from fnox.toml, and run the playbook via `fnox exec -- ...`.
+  no_log: true
+
+- name: Assert every valkey client has its own database index
+  tags: ['valkey']
+  ansible.builtin.assert:
+    that:
+      - valkey_clients | map(attribute='dbindex') | list | length
+        == valkey_clients | map(attribute='dbindex') | unique | list | length
+    fail_msg: >-
+      Two entries in valkey_clients share a dbindex. Indexes are shared between
+      clients, so a collision puts one tool's keys in another's namespace.
+
+- name: Run the valkey container
+  tags: ['valkey']
+  community.docker.docker_container:
+    name: valkey
+    image: "{{ valkey_image }}"
+    state: started
+    restart_policy: always
+    volumes:
+      - "{{ valkey_data_path }}:/data"
+    command:
+      - valkey-server
+      - --port
+      - "{{ valkey_port }}"
+      - --requirepass
+      - "{{ valkey_password }}"
+      - --appendonly
+      - "{{ 'yes' if valkey_appendonly | bool else 'no' }}"
+    networks:
+      - name: app

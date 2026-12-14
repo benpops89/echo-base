@@ -1,0 +1,15 @@
+---
+valkey_image: valkey/valkey:9.2.2
+valkey_data_path: "{{ docker_data_root }}/valkey"
+valkey_port: 6379
+# Append-only: a restart must not drop a queued job mid-run.
+valkey_appendonly: true
+
+# Who uses this store. One password and sixteen numbered databases: an index is
+# collision avoidance, NOT isolation — anything holding the password can read every
+# index. This list records the allocation and drives the uniqueness assert below.
+# A tool that needs a store adds itself here, the same way it adds a database to
+# roles/postgres/defaults/main.yml.
+valkey_clients:
+  - name: immich
+    dbindex: 0
