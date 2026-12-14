@@ -131,14 +131,34 @@ and reports `changed` forever. The role sets `on_create`. **After changing a
 password in the vault, run once with `-e mongodb_update_password=always`** or the
 new value is silently ignored for the existing user.
 
+`postgresql_user` spells the same thing `no_password_changes`; the role maps
+`postgres_update_password` onto it, with the same rotation escape hatch. Both
+roles assert that every user's password resolved to something non-empty first,
+because the superuser secret being present is what lets an empty user password
+through to a live `ALTER ROLE`.
+
+**The shared postgres image is the VectorChord build**
+(`tensorchord/vchord-postgres`, which is the official `postgres:18` image plus
+vchord and pgvector, both preloaded). A tool that needs an extension adds it to
+its entry's `extensions` list and the role creates it as the superuser. An
+extension the image does not carry means changing the image, never a second
+cluster — and a new extension that depends on another (`vchord` needs `vector`)
+must be listed after it, because `postgresql_ext` cannot `CASCADE`.
+
+**A tool that needs a key-value store edits `roles/valkey/defaults/main.yml`.**
+Valkey has one password and sixteen numbered databases, so an index is collision
+avoidance, not isolation: the list records the allocation and the role asserts the
+indexes are unique. Nothing is provisioned per client.
+
 ### Secrets
 
 - Values live in Proton Pass, referenced from `fnox.toml` as `<item>/<field>`.
   Ansible reads them via `lookup('env', ...)` in `group_vars/all/secrets.yml`.
 - **Run playbooks as `fnox exec -- ansible-playbook ...`.** Without it every
   `*_password` resolves to `''`, and `postgresql_user` will happily set an empty
-  password on a live database. `roles/database`'s mongo task asserts against it,
-  and `mise run migrate` wraps `fnox` for this reason.
+  password on a live database. The `mise run coruscant`, `mise run tungol` and
+  `mise run migrate` tasks all wrap `fnox`; a bare `ansible-playbook` does not, and
+  the postgres and mongo roles assert against it.
 - `fnox check` must be healthy before running anything; an unresolvable entry
   breaks every command.
 - Never commit a value. `gitleaks` runs on the staged diff, and
@@ -189,7 +209,8 @@ that interpolates it moves with it.
 3. Refuse to start on empty data if losing it would hurt.
 4. Literal networks: `app`, plus `caddy` if it has a label.
 5. `<tool>_caddy_labels` if it is web-facing, combined with `caddy_common_labels`.
-6. A database? Edit `roles/postgres` or `roles/mongodb` defaults.
+6. A database? Edit `roles/postgres` or `roles/mongodb` defaults. A queue or
+   other key-value state? Edit `roles/valkey` defaults.
 7. Every task tagged `['<tool>']`; add the role to `coruscant.yml` in a sensible
    position — platform before tools, `caddy` early because everything after it is
    a site.

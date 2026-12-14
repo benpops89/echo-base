@@ -81,6 +81,10 @@ Every managed container keeps its state on a ZFS pool, never in `$HOME`:
 - `docker_data_root` (`/ssdpool/docker`) — databases, application state, model caches.
 - `media_data_root` (`/hddpool`) — one dataset per media tool (`makemkv`,
   `handbrake`), plus the `media/` library that Jellyfin serves read-only.
+- `hddpool/immich` — Immich's `/data`: the `library/` and `upload/` originals in
+  their own datasets, alongside `backups/` and the regenerable thumbnails and
+  transcodes in the parent. The split exists so a backup job can take the three
+  irreplaceable datasets and skip the rest.
 
 `docker_data_root`, `media_data_root` and `docker_legacy_root` live in
 `group_vars/all/main.yml`. `migrate-data.yml` (`mise run migrate`) moved the container
@@ -90,6 +94,32 @@ deliberately not imported by `coruscant.yml`.
 Web-facing roles combine their own `caddy.*` labels with `caddy_common_labels` from
 `group_vars/all/main.yml`, which is the only place the Cloudflare DNS challenge is
 defined. No role carries the token, and none writes caddy labels by hand.
+
+## Deploying Immich
+
+Four converges, in this order, because each depends on the one before:
+
+1. `mise run coruscant -- --tags storage` — the four `hddpool/immich` datasets.
+2. `mise run coruscant -- --tags postgres` — the vchord image, and Immich's
+   database and extensions. Readeck restarts with it. If the preload fails, revert
+   with `-e postgres_image=pgvector/pgvector:0.8.1-pg18-trixie`.
+3. `mise run coruscant -- --tags valkey` — the job queue.
+4. `mise run coruscant -- --tags immich -e immich_allow_empty_data=true -e
+   immich_publish=false -e immich_bootstrap_access=true`, create the owner account
+   through `ssh -N -L 2283:127.0.0.1:2283`, then converge again with
+   `-e immich_publish=true` to publish. `immich_allow_empty_data` stays true until
+   the library has its first photo; after that the guard refuses an empty one.
+
+**Second factor.** Immich v3 has no TOTP 2FA. Passkeys are the second factor, and
+because WebAuthn is origin-bound they can only be enrolled at
+`https://photos.poppylabs.dev` after the route exists: enable them in Admin →
+System Settings → Auth, then Account Settings → Passkeys. Until that is done the
+login is password-only.
+
+**The GPU window.** llama-router holds 10.6 of the 16 GB. For the one-off backfill:
+`docker stop llama-router`, then `--tags immich -e immich_ml_variant=-cuda`, let
+the queue drain, then `--tags immich` (CPU) and `docker start llama-router`. No
+role starts or stops another role's container.
 
 ## Future work
 
