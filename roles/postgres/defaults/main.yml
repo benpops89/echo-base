@@ -1,5 +1,10 @@
 ---
-postgres_version: 0.8.1-pg18-trixie
+# Upstream rebuild of the Docker Official postgres:18.3 image with VectorChord 1.1.1
+# and pgvector 0.8.2, and both preloaded (CMD: shared_preload_libraries=vchord,vector).
+# Immich refuses to boot without vchord (>=0.3 <2) for face and CLIP embeddings, so
+# this is the one database image, not one per tool. Previous pin, one -e away if the
+# preload fails: pgvector/pgvector:0.8.1-pg18-trixie
+postgres_image: tensorchord/vchord-postgres:pg18-v1.1.1
 
 # The standing convention: a tool that needs a database edits this file, never its
 # own role. A role cannot register a database with another role at play time, which
@@ -7,12 +12,30 @@ postgres_version: 0.8.1-pg18-trixie
 postgres_users:
   - name: readeck
     password: "{{ readeck_db_password }}"
+  - name: immich
+    password: "{{ immich_db_password }}"
 
 postgres_databases:
   - name: readeck
     owner: readeck
     comment: Database for readeck
     encoding: UTF-8
+  # Immich's first migration creates the same list with IF NOT EXISTS; declaring
+  # them here is what lets immich connect as its own, unprivileged user.
+  # `vector` comes first: vchord declares a dependency on it, and
+  # postgresql_ext has no CASCADE, so installing vchord alone fails.
+  - name: immich
+    owner: immich
+    comment: Database for immich
+    encoding: UTF-8
+    extensions:
+      - vector
+      - vchord
+      - cube
+      - earthdistance
+      - pg_trgm
+      - unaccent
+      - uuid-ossp
 
 # community.postgresql.postgresql_user rewrites an existing user's password on
 # every run unless told otherwise, so a secret that resolves to empty silently

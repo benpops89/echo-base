@@ -9,6 +9,7 @@ CLOUDFLARE_API_TOKEN= { provider = "protonpass", value = "cloudflare/api_token" 
 POSTGRES_PASSWORD= { provider = "protonpass", value = "postgres/password" }
 VALKEY_PASSWORD= { provider = "protonpass", value = "valkey/password" }
 READECK_DB_PASSWORD= { provider = "protonpass", value = "postgres/readeck_password" }
+IMMICH_DB_PASSWORD= { provider = "protonpass", value = "postgres/immich_password" }
 MONGO_INITDB_ROOT_PASSWORD= { provider = "protonpass", value = "mongo/password" }
 UNIFI_MONGODB_PASSWORD= { provider = "protonpass", value = "mongo/unifi_password" }
 FIZZY_API_BASE_URL= { provider = "protonpass", value = "fizzy/API_BASE_URL" }

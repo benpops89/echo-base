@@ -1,4 +1,41 @@
 ---
+# Read-only probes, before anything is stopped. The first asks the running cluster
+# where its data lives; the second, after the swap below, asks whether the new image
+# can serve Immich's vectors. A wrong PGDATA would leave postgres unable to find its
+# data with readeck already down; a missing vchord would leave Immich unable to boot.
+- name: Check whether the postgres container is running
+  tags: ['postgres']
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect -f "{% raw %}{{.State.Running}}{% endraw %}" postgres
+  register: postgres_running
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the running cluster's data directory
+  tags: ['postgres']
+  ansible.builtin.command:
+    cmd: docker exec postgres psql -U postgres -tAc "show data_directory"
+  register: postgres_data_directory
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: postgres_running.stdout | default('') == 'true'
+
+- name: Refuse to swap the image under a cluster with a different PGDATA
+  tags: ['postgres']
+  ansible.builtin.assert:
+    that:
+      - postgres_data_directory.stdout | trim == '/var/lib/postgresql/18/docker'
+    fail_msg: >-
+      The running cluster keeps its data in
+      '{{ postgres_data_directory.stdout | trim }}', not
+      /var/lib/postgresql/18/docker, which is the vchord image's PGDATA. Starting
+      it would show readeck an empty database. Dump and restore instead of
+      swapping the image.
+  when: postgres_running.stdout | default('') == 'true'
+
 # import_role, not include_role: tags on an include_role are NOT inherited by the
 # included task (and `apply:` is rejected outright for include_role on ansible-core
 # 2.22 — "conflicting action statements"). A static import does inherit them, so
@@ -17,7 +54,7 @@
   tags: ['postgres']
   community.docker.docker_container:
     name: postgres
-    image: "pgvector/pgvector:{{ postgres_version }}"
+    image: "{{ postgres_image }}"
     state: started
     restart_policy: always
     volumes:
@@ -29,6 +66,34 @@
       - name: app
     ports:
       - "5432:5432"
+
+# The image's CMD preloads vchord,vector; a postgres that starts at all is not
+# proof the preload worked, so ask the server rather than assume.
+- name: Confirm the new image carries VectorChord
+  tags: ['postgres']
+  ansible.builtin.command:
+    cmd: >-
+      docker exec postgres psql -U postgres -tAc "select count(*) from
+      pg_available_extensions where name = 'vchord'"
+  register: postgres_vchord_available
+  changed_when: false
+  check_mode: false
+  retries: 10
+  delay: 3
+  until: postgres_vchord_available.rc == 0
+  when: not ansible_check_mode
+
+- name: Assert the shared Postgres can serve Immich's vectors
+  tags: ['postgres']
+  ansible.builtin.assert:
+    that:
+      - postgres_vchord_available.stdout | trim == '1'
+    fail_msg: >-
+      The running Postgres has no vchord extension. Revert with
+      -e postgres_image=pgvector/pgvector:0.8.1-pg18-trixie and check that the
+      image pin is the vchord build.
+  when: not ansible_check_mode
+
 - name: Install required python module
   tags: ['postgres']
   ansible.builtin.pip:
