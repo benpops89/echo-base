@@ -36,6 +36,26 @@
     extra_args: --break-system-packages
 
 # Create required users and credentials
+
+# postgresql_user with state: present REWRITES an existing user's password on every
+# run — `always` is the module default — so a secret that resolves to empty does not
+# fail quietly, it silently replaces a live password with ''. The superuser secret
+# being present is what lets the connection through, which is why this assert checks
+# every user's own password rather than relying on the login to fail.
+- name: Assert every postgres user has a password before touching them
+  tags: ['postgres']
+  ansible.builtin.assert:
+    that:
+      - item.password | default('') | length > 0
+    fail_msg: >-
+      {{ item.name }}'s password resolves to empty, and setting it would rewrite the
+      live user with an empty password. Add it to Proton Pass, reference it from
+      fnox.toml, and run the playbook via `fnox exec -- ...`.
+  loop: "{{ postgres_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
 - name: Create databases users
   tags: ['postgres']
   community.postgresql.postgresql_user:
@@ -44,7 +64,14 @@
     login_host: 127.0.0.1
     login_user: postgres
     login_password: "{{ postgres_password }}"
+    # The module's parameter is no_password_changes, unlike mongodb_user's
+    # update_password, and its default re-sets the password on every run, so the
+    # task reports changed forever. The variable keeps the mongodb escape hatch:
+    # -e postgres_update_password=always rotates, anything else is create-only.
+    no_password_changes: "{{ postgres_update_password | default('on_create') != 'always' }}"
   loop: "{{ postgres_users }}"
+  loop_control:
+    label: "{{ item.name }}"
 
 # Create required databases
 - name: Create databases

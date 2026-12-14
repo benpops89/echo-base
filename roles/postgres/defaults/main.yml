@@ -13,3 +13,11 @@ postgres_databases:
     owner: readeck
     comment: Database for readeck
     encoding: UTF-8
+
+# community.postgresql.postgresql_user rewrites an existing user's password on
+# every run unless told otherwise, so a secret that resolves to empty silently
+# replaces a live password with ''. Create-only is what makes this role idempotent.
+# The task maps this to the module's no_password_changes; to rotate a password, run
+# once with -e postgres_update_password=always, otherwise a changed vault value is
+# ignored for existing users.
+postgres_update_password: on_create
