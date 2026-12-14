@@ -21,3 +21,6 @@ crash.log
 
 # ansible-lint project cache (installed collections/roles)
 .ansible/
+
+# Isolated worktrees (superpowers:using-git-worktrees)
+.worktrees/
