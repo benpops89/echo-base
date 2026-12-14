@@ -67,3 +67,11 @@ storage_zfs_datasets:
   - name: hddpool/immich/library
   - name: hddpool/immich/upload
   - name: hddpool/immich/backups
+
+# Immich's library guard refuses an empty library, because a converge against one
+# would orphan every original. This host's library is bootstrapped but has not
+# received its first phone backup yet, so the allowance is declared here rather
+# than passed with -e on every run: a plain `mise run coruscant` stays green, and
+# flipping this to false once the photos are in is a visible diff. See
+# docs/superpowers/specs/2026-12-14-immich-design.md.
+immich_allow_empty_data: true

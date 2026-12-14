@@ -107,8 +107,11 @@ Four converges, in this order, because each depends on the one before:
 4. `mise run coruscant -- --tags immich -e immich_allow_empty_data=true -e
    immich_publish=false -e immich_bootstrap_access=true`, create the owner account
    through `ssh -N -L 2283:127.0.0.1:2283`, then converge again with
-   `-e immich_publish=true` to publish. `immich_allow_empty_data` stays true until
-   the library has its first photo; after that the guard refuses an empty one.
+   `-e immich_publish=true` to publish. `host_vars/coruscant.yml` carries
+   `immich_allow_empty_data: true` until the first phone backup lands; flip it to
+   false afterwards, otherwise the guard cannot protect the originals. Publishing
+   also refuses while the database has no administrator, so the route cannot go
+   live ahead of an owner account.
 
 **Second factor.** Immich v3 has no TOTP 2FA. Passkeys are the second factor, and
 because WebAuthn is origin-bound they can only be enrolled at

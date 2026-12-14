@@ -60,8 +60,10 @@
     fail_msg: >-
       {{ immich_data_path }}/library and /upload are both empty. Every original
       photo and video lives there; Immich would start as a fresh instance and the
-      existing library would be orphaned. Restore the datasets, or set
-      immich_allow_empty_data=true on a first converge only.
+      existing library would be orphaned. A library that is empty because it has
+      not received its first upload yet is the normal cause: set
+      immich_allow_empty_data=true in host_vars until the first backup lands.
+      Anything else means the datasets are missing — restore them.
 
 - name: Assert the Immich secrets are present
   tags: ['immich']
@@ -73,6 +75,47 @@
       immich_db_password or valkey_password is empty. Add them in Proton Pass,
       reference them from fnox.toml, and run the playbook via `fnox exec -- ...`.
   no_log: true
+
+# Immich gives admin to whoever loads the setup page first, and the wildcard DNS
+# already resolves, so publishing before an owner account exists is a takeover.
+- name: Count Immich's administrator accounts
+  tags: ['immich']
+  ansible.builtin.command:
+    cmd: >-
+      docker exec postgres psql -U postgres -d immich -tAc
+      "select count(*) from \"user\" where \"isAdmin\""
+  register: immich_admin_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: immich_publish | bool
+
+- name: Refuse to publish Immich before an owner account exists
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - immich_admin_count.stdout | default('') | trim | length > 0
+      - immich_admin_count.stdout | trim | int > 0
+    fail_msg: >-
+      immich_publish is true but the immich database reports
+      '{{ immich_admin_count.stdout | default('') | trim }}' administrators.
+      Publishing hands admin to the first visitor. Create the owner account over
+      `ssh -N -L 2283:127.0.0.1:2283` with -e immich_bootstrap_access=true first —
+      or, if that count is empty, postgres was not reachable and nothing should be
+      published on a guess.
+  when: immich_publish | bool
+
+- name: Assert Immich's valkey index matches the allocation
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - valkey_clients | selectattr('name', 'equalto', 'immich') | list | length == 1
+      - (valkey_clients | selectattr('name', 'equalto', 'immich') | map(attribute='dbindex') | first | int)
+        == immich_redis_dbindex | int
+    fail_msg: >-
+      immich_redis_dbindex is {{ immich_redis_dbindex }} but
+      roles/valkey/defaults/main.yml allocates immich a different index. Two tools
+      on one index share a keyspace and collide silently.
 
 - name: Run the Immich server container
   tags: ['immich']
@@ -118,3 +161,31 @@
     device_requests: "{{ [{'driver': 'nvidia', 'count': -1, 'capabilities': [['gpu']]}] if immich_ml_variant == '-cuda' else omit }}"
     networks:
       - name: app
+
+# The host-side findmnt loop proves the datasets are mounted; this proves the bind
+# mount of /data exposes them instead of collapsing them into the parent. Skipped
+# only when the container cannot be asked yet (a first converge, before it starts).
+- name: Read the filesystem device of each Immich path inside the container
+  tags: ['immich']
+  ansible.builtin.command:
+    cmd: docker exec immich-server stat -c %d /data /data/library /data/upload /data/backups
+  register: immich_container_mounts
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 5
+  delay: 2
+  until: immich_container_mounts.rc == 0
+
+- name: Assert the container sees the Immich datasets, not the parent
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - (immich_container_mounts.stdout_lines | first | split() | first) not in
+        (immich_container_mounts.stdout_lines | first | split())[1:]
+    fail_msg: >-
+      Inside immich-server, /data/library, /data/upload and /data/backups report
+      device '{{ immich_container_mounts.stdout_lines | first }}'. They share the
+      parent's device, so the datasets are not visible in the container and a
+      backup of library/upload/backups would exclude every original.
+  when: immich_container_mounts.stdout | default('') | length > 0

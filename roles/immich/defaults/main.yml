@@ -25,8 +25,9 @@ immich_hw_transcoding: true
 # only; the steady state is false.
 immich_bootstrap_access: false
 
-# Set true for the very first converge on a host with no history; from then on an
-# empty library is a failure, not a fresh start.
+# An empty library is a failure, not a fresh start. Set true for a host whose
+# library has no photos yet — host_vars/coruscant.yml does until the first phone
+# backup lands — and flip it back afterwards so the guard protects the originals.
 immich_allow_empty_data: false
 
 # Shared valkey. Index 0 is reserved for immich in roles/valkey/defaults/main.yml.
