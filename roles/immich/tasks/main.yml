@@ -65,7 +65,7 @@
       immich_allow_empty_data=true in host_vars until the first backup lands.
       Anything else means the datasets are missing — restore them.
 
-- name: Assert the Immich secrets are present
+- name: Assert the Immich secrets are present (add them to Proton Pass, run via fnox exec)
   tags: ['immich']
   ansible.builtin.assert:
     that:
@@ -75,6 +75,34 @@
       immich_db_password or valkey_password is empty. Add them in Proton Pass,
       reference them from fnox.toml, and run the playbook via `fnox exec -- ...`.
   no_log: true
+
+# A converge that starts Immich while postgres or valkey is down reports green and
+# leaves a crash-looping container behind a 502. Ask the two dependencies first.
+- name: Check that Immich's database and queue containers are running
+  tags: ['immich']
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect -f "{% raw %}{{.State.Running}}{% endraw %}" {{ item }}
+  loop:
+    - postgres
+    - valkey
+  register: immich_dependencies
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert Immich's database and queue are up before starting it
+  tags: ['immich']
+  ansible.builtin.assert:
+    that:
+      - item.stdout | default('') | trim == 'true'
+    fail_msg: >-
+      {{ item.item }} is not running. Run
+      `mise run coruscant -- --tags postgres --tags valkey` first: starting Immich
+      without it only produces a crash-loop behind a green play.
+  loop: "{{ immich_dependencies.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 # Immich gives admin to whoever loads the setup page first, and the wildcard DNS
 # already resolves, so publishing before an owner account exists is a takeover.
@@ -117,6 +145,9 @@
       roles/valkey/defaults/main.yml allocates immich a different index. Two tools
       on one index share a keyspace and collide silently.
 
+# restart_policy always means a reboot can start Immich before the hddpool datasets
+# mount. zfs-mount normally precedes docker, and the mountpoint assert above fails
+# the converge if that ever stops being true.
 - name: Run the Immich server container
   tags: ['immich']
   community.docker.docker_container:
