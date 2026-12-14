@@ -8,11 +8,11 @@ AWS_PROFILE = "terraform"
 
 [tasks.coruscant]
 description = "Run the Ansible playbook for coruscant"
-run = "ansible-playbook coruscant.yml --ask-become-pass"
+run = "fnox exec -- ansible-playbook coruscant.yml --ask-become-pass"
 
 [tasks.tungol]
 description = "Run the Ansible playbook for tungol"
-run = "ansible-playbook tungol.yml --ask-become-pass"
+run = "fnox exec -- ansible-playbook tungol.yml --ask-become-pass"
 
 [tasks.migrate]
 description = "Copy container data onto the ZFS pools (see docs/superpowers/specs/2026-12-12-docker-data-migration-design.md)"
