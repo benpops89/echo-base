@@ -1,0 +1,9 @@
+# Rendered by Ansible from roles/valkey/defaults/main.yml; hand edits disappear.
+# A config file rather than `--requirepass` on the command line: argv is visible to
+# every local user through ps, in docker inspect, and in Ansible's failure output.
+port {{ valkey_port }}
+dir /data
+appendonly {{ 'yes' if valkey_appendonly | bool else 'no' }}
+requirepass {{ valkey_password }}
+maxmemory {{ valkey_maxmemory }}
+maxmemory-policy {{ valkey_maxmemory_policy }}

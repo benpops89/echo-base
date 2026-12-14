@@ -11,7 +11,7 @@
 
 # A blank password would accept anything on the app network, and the container
 # would look healthy while doing it.
-- name: Assert the valkey password is present
+- name: Assert the valkey password is present (add it to Proton Pass, run via fnox exec)
   tags: ['valkey']
   ansible.builtin.assert:
     that:
@@ -31,6 +31,20 @@
       Two entries in valkey_clients share a dbindex. Indexes are shared between
       clients, so a collision puts one tool's keys in another's namespace.
 
+# no_log only because the rendered file contains the password; the task name
+# carries the remediation, since no_log censors fail_msg too.
+- name: Render the valkey configuration (contains the password)
+  tags: ['valkey']
+  ansible.builtin.template:
+    src: valkey.conf.j2
+    dest: "{{ valkey_data_path }}/valkey.conf"
+    owner: "999"
+    group: "999"
+    mode: "0600"
+  become: true
+  no_log: true
+  register: valkey_conf
+
 - name: Run the valkey container
   tags: ['valkey']
   community.docker.docker_container:
@@ -42,11 +56,7 @@
       - "{{ valkey_data_path }}:/data"
     command:
       - valkey-server
-      - --port
-      - "{{ valkey_port }}"
-      - --requirepass
-      - "{{ valkey_password }}"
-      - --appendonly
-      - "{{ 'yes' if valkey_appendonly | bool else 'no' }}"
+      - /data/valkey.conf
+    restart: "{{ valkey_conf.changed }}"
     networks:
       - name: app

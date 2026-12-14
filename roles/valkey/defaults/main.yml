@@ -5,6 +5,11 @@ valkey_port: 6379
 # Append-only: a restart must not drop a queued job mid-run.
 valkey_appendonly: true
 
+# Bounds the one shared store. noeviction rather than an LRU policy: a job queue
+# that silently drops entries is worse than one that fails writes loudly when full.
+valkey_maxmemory: 1gb
+valkey_maxmemory_policy: noeviction
+
 # Who uses this store. One password and sixteen numbered databases: an index is
 # collision avoidance, NOT isolation — anything holding the password can read every
 # index. This list records the allocation and drives the uniqueness assert below.
