@@ -55,6 +55,8 @@ host-specific values live in `host_vars/`.
 | `readeck`    | Readeck read-later                                   |
 | `fizzy`      | Fizzy issue tracking                                 |
 | `jellyfin`   | Jellyfin media server                                |
+| `nzbget`     | NZBGet Usenet downloader                             |
+| `holyarrs`   | Usenet search, import and subtitles (NZBGet, NZBGeek) |
 | `immich`     | Immich photos and videos                             |
 | `unifi`      | UniFi network controller                             |
 | `migrate`    | One-off container data migration (never in `coruscant.yml`) |
@@ -68,7 +70,7 @@ mise run coruscant -- --tags readeck
 converges one service. Host concerns (`storage`, `nvidia`) and the one-shot
 `migrate` are the exceptions: they are not tools and are not tagged per service.
 
-Two networks: `app` for every tool, and `caddy` for the proxy plus the nine
+Two networks: `app` for every tool, and `caddy` for the proxy plus the twelve
 services it publishes. Databases are declared where the database lives — a tool
 that needs one adds itself to `roles/postgres/defaults/main.yml` or
 `roles/mongodb/defaults/main.yml`, because a role cannot register a schema with
@@ -81,6 +83,8 @@ Every managed container keeps its state on a ZFS pool, never in `$HOME`:
 - `docker_data_root` (`/ssdpool/docker`) — databases, application state, model caches.
 - `media_data_root` (`/hddpool`) — one dataset per media tool (`makemkv`,
   `handbrake`), plus the `media/` library that Jellyfin serves read-only.
+- `hddpool/downloads` — NZBGet's working downloads (`/hddpool/downloads`), which
+  HolyArrs imports into the library and then clears.
 - `hddpool/immich` — Immich's `/data`: the `library/` and `upload/` originals in
   their own datasets, alongside `backups/` and the regenerable thumbnails and
   transcodes in the parent. The split exists so a backup job can take the three
@@ -123,6 +127,43 @@ login is password-only.
 `docker stop llama-router`, then `--tags immich -e immich_ml_variant=-cuda`, let
 the queue drain, then `--tags immich` (CPU) and `docker start llama-router`. No
 role starts or stops another role's container.
+
+## Deploying media automation
+
+NZBGet downloads from TweakNews and HolyArrs searches NZBGeek and imports into
+Jellyfin's folders. The pipeline is declarative: NZBGet's server/paths and
+HolyArrs's folders, downloader, indexer, subtitle sites and owner password come
+from rendered config files, not UI setup.
+
+1. **Proton Pass entries** (vault `System`, consumed through `fnox`):
+   `nzbget/password`, `tweaknews/username`, `tweaknews/password`,
+   `nzbgeek/API Key`, `holyarrs/password` (the HolyArrs owner password). Run
+   `fnox check` first.
+2. `mise run coruscant -- --tags storage` — creates `hddpool/downloads` and
+   mounts it.
+3. `mise run coruscant -- --tags nzbget` — writes
+   `/ssdpool/docker/nzbget/config/nzbget.conf` (TweakNews at
+   `news.tweaknews.eu:563`, `MainDir=/data/downloads`, web user `nzbget`) and
+   publishes `https://nzbget.poppylabs.dev`.
+4. `mise run coruscant -- --tags holyarrs` — creates the owner `ben` from the
+   password file, writes `holyarrs.yaml`, and publishes
+   `https://holyarrs.poppylabs.dev`. Sign in as `ben`; NZBGeek and NZBGet should
+   show Working. The folder check warns "Each import makes a full copy" — that is
+   expected because `downloads`, `movies` and `tvshows` are separate ZFS datasets.
+5. **Add titles in HolyArrs** (titles and people are not part of the config file;
+   add one movie and one show, run a search and let a download finish). Verify the
+   file lands under `/hddpool/media/movies` or `/hddpool/media/tvshows`, a
+   `*.en.srt` subtitle sits beside it, Jellyfin shows it with metadata after its
+   scan, and the working copy is gone from `/hddpool/downloads`.
+6. **Keep the master key and back up** — copy
+   `/ssdpool/docker/holyarrs/config/holyarrs.key` somewhere safe (Proton Pass),
+   then use HolyArrs → Settings → Backups to take and download a backup. The key is
+   not included in backups.
+
+NZBGeek is the indexer; TweakNews is the Usenet provider. The rendered
+`nzbget.conf` and `holyarrs.yaml` are authoritative: options declared there that
+are changed in the UIs are reverted on the next converge/start, and the container
+is restarted (same container ID) when a template changes.
 
 ## Future work
 
@@ -186,7 +227,7 @@ development.
   answered `502` at the proxy and was found by hand, and a route that pointed at a
   container name which never resolved (`fn.poppylabs.dev` → `fnserver:8080`, now
   retired with the rest of that service) had been failing for months before anyone
-  noticed. Uptime checks on the nine published hostnames, plus container-health
+  noticed. Uptime checks on the twelve published hostnames, plus container-health
   and pool-capacity alerts, would have caught all three.
 - **No CI.** `prek` hooks run locally — `--syntax-check`, `ansible-lint`,
   `gitleaks`, `tofu fmt` — and that is the whole safety net. A workflow running

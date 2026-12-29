@@ -1,7 +1,19 @@
 # Usenet media automation — Design
 
 **Date:** 2026-12-29
-**Status:** Proposed (revised: declarative config files replace UI setup)
+**Status:** Implemented 2026-12-29 (plan:
+`docs/superpowers/plans/2026-12-29-usenet-media-automation.md`). Verified on the
+host: `hddpool/downloads` is mounted; NZBGet runs from the rendered
+`nzbget.conf` (`0600`) with TweakNews in its effective config and the public
+hostname rejects unauthenticated and default credentials; HolyArrs created the
+owner `ben`, applied all six config-file entries with no refusals, holds the
+NZBGeek source, NZBGet downloader, two library folders and Podnapisi/Gestdown
+subtitle sites, and only reports the expected cross-dataset copy warnings;
+`nzbget.poppylabs.dev` and `holyarrs.poppylabs.dev` are in caddy's route set; a
+second converge is `changed=0` with unchanged container IDs, and drift edits to
+both rendered configs were restored by the next converge. Operator end-to-end
+verification (adding a title, download, subtitle, Jellyfin metadata) is pending.
+**Deviations:** none.
 **Depends on:** `2026-12-12-per-tool-roles-design.md` (the per-tool role shape)
 and the caddy label contract in `AGENTS.md`. Uses the existing
 `hddpool/media/movies` and `hddpool/media/tvshows` datasets and Jellyfin's

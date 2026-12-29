@@ -33,7 +33,7 @@ A tool role is named after its container and tagged with its own name, so
 `mise run coruscant -- --tags readeck` converges one service.
 
 **Two networks.** `app` carries every tool; `caddy` carries the proxy and the
-nine services it publishes. There is no per-area network and no reason to add
+twelve services it publishes. There is no per-area network and no reason to add
 one — a service that talks to another reaches it by name on `app`.
 
 **Data never lives in `$HOME`.** `docker_data_root` (`/ssdpool/docker`) holds
@@ -102,6 +102,10 @@ that references a role that does not exist yet.
   network to re-adopt. `host_vars` carries the flag for a bootstrapped-but-empty
   library so a plain converge stays green, and flipping it back after the first
   backup is a visible diff.
+- **Rendered app configs are authoritative.** Credential-bearing templates
+  (`nzbget.conf`, `holyarrs.yaml`) render from `fnox` values at converge time,
+  are owned `1000:1000` mode `0600`, override UI edits to the options they
+  declare, and restart their container (same container ID) when they change.
 
 ### Caddy
 
@@ -196,7 +200,7 @@ that interpolates it moves with it.
   ```
 
   A recreated container has a new ID. Anything else is a guess dressed as a test.
-- **Prove routes by set, not by eye.** The nine published hostnames come from
+- **Prove routes by set, not by eye.** The twelve published hostnames come from
   caddy's live config:
 
   ```bash
