@@ -34,3 +34,5 @@ FIRECRAWL_API_KEY= { provider = "protonpass", value = "firecrawl/API Key" }
 NZBGET_PASSWORD= { provider = "protonpass", value = "nzbget/password" }
 TWEAKNEWS_USERNAME= { provider = "protonpass", value = "tweaknews/username" }
 TWEAKNEWS_PASSWORD= { provider = "protonpass", value = "tweaknews/password" }
+NZBGEEK_API_KEY= { provider = "protonpass", value = "nzbgeek/API Key" }
+HOLYARRS_OWNER_PASSWORD= { provider = "protonpass", value = "holyarrs/password" }

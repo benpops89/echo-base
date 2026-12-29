@@ -1,0 +1,240 @@
+---
+- name: Find the mountpoint backing each HolyArrs path
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: findmnt -n -o TARGET --target {{ item }}
+  loop:
+    - "{{ holyarrs_data_path }}/downloads"
+    - "{{ holyarrs_data_path }}/media/movies"
+    - "{{ holyarrs_data_path }}/media/tvshows"
+  register: holyarrs_mounts
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert the HolyArrs paths are their own datasets
+  tags: ['holyarrs']
+  ansible.builtin.assert:
+    that:
+      - item.stdout == item.item
+    fail_msg: >-
+      {{ item.item }} is not a mountpoint (findmnt returned
+      '{{ item.stdout }}'). Run `mise run coruscant -- --tags storage` first;
+      the library datasets must also be mounted.
+  loop: "{{ holyarrs_mounts.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Check HolyArrs can write to the media and download folders
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: test -w {{ item }}
+  loop:
+    - "{{ holyarrs_data_path }}/downloads"
+    - "{{ holyarrs_data_path }}/media/movies"
+    - "{{ holyarrs_data_path }}/media/tvshows"
+  register: holyarrs_writable
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert the HolyArrs paths are writable by uid 1000
+  tags: ['holyarrs']
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+    fail_msg: >-
+      {{ item.item }} is not writable by ben (uid 1000), which is the PUID the
+      HolyArrs container runs as. Fix ownership or permissions on the host.
+  loop: "{{ holyarrs_writable.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Assert the HolyArrs secrets are present
+  tags: ['holyarrs']
+  ansible.builtin.assert:
+    that:
+      - holyarrs_owner_password | default('') | length > 0
+      - nzbgeek_api_key | default('') | length > 0
+      - nzbget_password | default('') | length > 0
+    fail_msg: >-
+      holyarrs_owner_password, nzbgeek_api_key or nzbget_password is empty. Add
+      them in Proton Pass, reference them from fnox.toml, and run the playbook
+      via `fnox exec -- ...`.
+  no_log: true
+
+- name: Create the HolyArrs directories
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_paths:
+      - "{{ holyarrs_config_path }}"
+      - "{{ docker_data_root }}/holyarrs/config-file"
+      - "{{ docker_data_root }}/holyarrs/secrets"
+      - "{{ holyarrs_data_path }}/downloads"
+    docker_dir_owner: "1000"
+    docker_dir_group: "1000"
+  tags: ['holyarrs']
+
+- name: Render HolyArrs's configuration
+  tags: ['holyarrs']
+  ansible.builtin.template:
+    src: holyarrs.yaml.j2
+    dest: "{{ holyarrs_config_file_path }}"
+    owner: "1000"
+    group: "1000"
+    mode: "0600"
+  register: holyarrs_config
+  no_log: true
+
+- name: Write the HolyArrs owner password file
+  tags: ['holyarrs']
+  ansible.builtin.copy:
+    content: "{{ holyarrs_owner_password }}\n"
+    dest: "{{ holyarrs_owner_password_file_path }}"
+    owner: "1000"
+    group: "1000"
+    mode: "0600"
+  register: holyarrs_owner_file
+  no_log: true
+
+- name: Run the HolyArrs container
+  tags: ['holyarrs']
+  community.docker.docker_container:
+    name: holyarrs
+    image: "holyarrs/holyarrs:{{ holyarrs_version }}"
+    state: started
+    restart_policy: always
+    env:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/London
+      HOLYARRS_ALLOWED_HOSTS: "{{ holyarrs_allowed_hosts }}"
+      HOLYARRS_TRUSTED_PROXIES: "{{ holyarrs_trusted_proxies }}"
+      HOLYARRS_SAVE_PATH: /data/downloads
+      HOLYARRS_CONFIG_FILE: /config-file/holyarrs.yaml
+      HOLYARRS_OWNER_NAME: "{{ holyarrs_owner_name }}"
+      HOLYARRS_OWNER_PASSWORD_FILE: /run/secrets/holyarrs_owner
+      NZBGEEK_API_KEY: "{{ nzbgeek_api_key }}"
+      NZBGET_PASSWORD: "{{ nzbget_password }}"
+    volumes:
+      - "{{ holyarrs_config_path }}:/config"
+      - "{{ holyarrs_config_file_path }}:/config-file/holyarrs.yaml:ro"
+      - "{{ holyarrs_owner_password_file_path }}:/run/secrets/holyarrs_owner:ro"
+      - "{{ holyarrs_data_path }}:/data"
+    networks: "{{ [{'name': 'app'}, {'name': 'caddy'}] if holyarrs_publish | bool else [{'name': 'app'}] }}"
+    labels: "{{ caddy_common_labels | combine(holyarrs_caddy_labels) if holyarrs_publish | bool else {} }}"
+
+- name: Restart HolyArrs after a configuration change
+  tags: ['holyarrs']
+  community.docker.docker_container:
+    name: holyarrs
+    image: "holyarrs/holyarrs:{{ holyarrs_version }}"
+    state: started
+    restart: true
+  when: (holyarrs_config is changed or holyarrs_owner_file is changed) and not ansible_check_mode
+
+- name: Read the owner count from HolyArrs's database
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: >-
+      sqlite3 "file:{{ holyarrs_config_path }}/holyarrs.db?mode=ro"
+      "SELECT count(*) FROM users WHERE role='owner';"
+  register: holyarrs_owner_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 10
+  delay: 2
+  until: holyarrs_owner_count.rc == 0
+
+- name: Assert HolyArrs has an owner account
+  tags: ['holyarrs']
+  ansible.builtin.assert:
+    that:
+      - holyarrs_owner_count.stdout | default('') | trim == '1'
+    fail_msg: >-
+      HolyArrs reports owner count
+      '{{ holyarrs_owner_count.stdout | default('') | trim }}'. The owner is
+      created from HOLYARRS_OWNER_PASSWORD_FILE before the app serves; check
+      `docker logs holyarrs`.
+
+- name: Read the library folder count from HolyArrs's database
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: >-
+      sqlite3 "file:{{ holyarrs_config_path }}/holyarrs.db?mode=ro"
+      "SELECT count(*) FROM library_folders WHERE
+      (path='/data/media/movies' AND kind='movie') OR
+      (path='/data/media/tvshows' AND kind='show');"
+  register: holyarrs_folder_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 10
+  delay: 2
+  until: holyarrs_folder_count.rc == 0
+
+- name: Read the downloader count from HolyArrs's database
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: >-
+      sqlite3 "file:{{ holyarrs_config_path }}/holyarrs.db?mode=ro"
+      "SELECT count(*) FROM downloaders WHERE name='NZBGet' AND
+      url='http://nzbget:6789' AND removed=0;"
+  register: holyarrs_downloader_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 10
+  delay: 2
+  until: holyarrs_downloader_count.rc == 0
+
+- name: Read the source count from HolyArrs's database
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: >-
+      sqlite3 "file:{{ holyarrs_config_path }}/holyarrs.db?mode=ro"
+      "SELECT count(*) FROM sources WHERE name='NZBGeek' AND
+      format='newznab' AND url='https://api.nzbgeek.info'
+      AND state='enabled';"
+  register: holyarrs_source_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 10
+  delay: 2
+  until: holyarrs_source_count.rc == 0
+
+- name: Read the subtitle site count from HolyArrs's database
+  tags: ['holyarrs']
+  ansible.builtin.command:
+    cmd: >-
+      sqlite3 "file:{{ holyarrs_config_path }}/holyarrs.db?mode=ro"
+      "SELECT count(*) FROM subtitle_sites WHERE name IN
+      ('Podnapisi','Gestdown') AND state='enabled';"
+  register: holyarrs_subtitle_site_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  retries: 10
+  delay: 2
+  until: holyarrs_subtitle_site_count.rc == 0
+
+- name: Assert the HolyArrs config entries were applied
+  tags: ['holyarrs']
+  ansible.builtin.assert:
+    that:
+      - holyarrs_folder_count.stdout | default('') | trim == '2'
+      - holyarrs_downloader_count.stdout | default('') | trim == '1'
+      - holyarrs_source_count.stdout | default('') | trim == '1'
+      - holyarrs_subtitle_site_count.stdout | default('') | trim == '2'
+    fail_msg: >-
+      HolyArrs's database does not hold the declared entries: folders
+      '{{ holyarrs_folder_count.stdout | default('') | trim }}' (want 2),
+      downloader '{{ holyarrs_downloader_count.stdout | default('') | trim }}'
+      (want 1), source '{{ holyarrs_source_count.stdout | default('') | trim }}'
+      (want 1), subtitle sites
+      '{{ holyarrs_subtitle_site_count.stdout | default('') | trim }}' (want 2).
+      Check `docker logs holyarrs` for `config file:` refusal lines.

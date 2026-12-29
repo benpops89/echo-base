@@ -1,0 +1,16 @@
+---
+holyarrs_version: "1.4.22"
+holyarrs_config_path: "{{ docker_data_root }}/holyarrs/config"
+holyarrs_config_file_path: "{{ docker_data_root }}/holyarrs/config-file/holyarrs.yaml"
+holyarrs_owner_password_file_path: "{{ docker_data_root }}/holyarrs/secrets/owner"
+holyarrs_data_path: "{{ media_data_root }}"
+holyarrs_owner_name: ben
+holyarrs_publish: true
+holyarrs_allowed_hosts: holyarrs.poppylabs.dev
+# The Docker `caddy` network subnet on coruscant; update if the network is
+# recreated with a different subnet.
+holyarrs_trusted_proxies: "172.21.0.0/16"
+
+holyarrs_caddy_labels:
+  caddy: holyarrs.poppylabs.dev
+  caddy.reverse_proxy: holyarrs:6262

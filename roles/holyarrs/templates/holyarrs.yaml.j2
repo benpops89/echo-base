@@ -1,0 +1,38 @@
+version: 1
+library_folders:
+  - path: /data/media/movies
+    kind: movie
+    label: Movies
+  - path: /data/media/tvshows
+    kind: show
+    label: TV Shows
+downloaders:
+  - name: NZBGet
+    kind: nzbget
+    url: http://nzbget:6789
+    username: nzbget
+    secret: { from_env: NZBGET_PASSWORD }
+    allow_local_network: true
+sources:
+  - name: NZBGeek
+    format: newznab
+    protocol: usenet
+    url: https://api.nzbgeek.info
+    api_key: { from_env: NZBGEEK_API_KEY }
+    kinds: [movie, tv]
+subtitle_sites:
+  - name: Podnapisi
+    kind: podnapisi
+    enabled: true
+  - name: Gestdown
+    kind: gestdown
+    enabled: true
+settings:
+  subtitles:
+    search_movies: true
+    search_shows: false
+    languages:
+      - language: en
+        hearing_impaired: normal
+        forced: false
+        audio: always
