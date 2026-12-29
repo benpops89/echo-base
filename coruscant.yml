@@ -12,6 +12,7 @@
       - { path: "{{ media_data_root }}/makemkv", dataset: hddpool/makemkv }
       - { path: "{{ media_data_root }}/handbrake", dataset: hddpool/handbrake }
       - { path: "{{ media_data_root }}/immich", dataset: hddpool/immich }
+      - { path: "{{ media_data_root }}/downloads", dataset: hddpool/downloads }
 
   pre_tasks:
     # Guard, not policy: the pools are per-host hardware, so a host without them

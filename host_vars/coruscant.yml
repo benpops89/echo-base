@@ -55,6 +55,14 @@ storage_zfs_datasets:
       atime: "off"
   - name: hddpool/media/movies
   - name: hddpool/media/tvshows
+  # Usenet pipeline working space: NZBGet downloads here and HolyArrs imports
+  # from /data/downloads into the library. Content is already compressed media,
+  # so compression off and 1M records like the other media working datasets.
+  - name: hddpool/downloads
+    extra_zfs_properties:
+      compression: "off"
+      recordsize: 1M
+      atime: "off"
   # Immich. The originals live in their own datasets so the future offsite job can
   # take library/upload/backups and skip thumbs and transcodes, which are
   # regenerable. Photos and video are already compressed: recordsize 1M and no
