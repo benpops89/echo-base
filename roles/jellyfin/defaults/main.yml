@@ -1,8 +1,13 @@
 ---
 jellyfin_image: lscr.io/linuxserver/jellyfin:10.10.3
 jellyfin_data_path: "{{ docker_data_root }}/jellyfin"
+# The image's /config is the directory holding system.xml, data/ and the
+# databases. The old compose layout nested that under config/, so mounting the
+# parent makes Jellyfin start with a fresh server identity and orphan the real
+# one one level down.
+jellyfin_config_path: "{{ jellyfin_data_path }}/config"
 jellyfin_media_root: "{{ media_data_root }}/media"
 
-# The library, the users and every watch position live in jellyfin_data_path.
+# The library, the users and every watch position live in jellyfin_config_path.
 # A converge against an empty one is a silent factory reset, so this refuses.
 jellyfin_allow_empty_data: false
