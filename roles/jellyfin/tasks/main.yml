@@ -49,3 +49,5 @@
       - "{{ jellyfin_media_root }}/tvshows:/data/tvshows:ro"
     networks:
       - name: app
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(jellyfin_caddy_labels) }}"

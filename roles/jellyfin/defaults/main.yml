@@ -8,6 +8,10 @@ jellyfin_data_path: "{{ docker_data_root }}/jellyfin"
 jellyfin_config_path: "{{ jellyfin_data_path }}/config"
 jellyfin_media_root: "{{ media_data_root }}/media"
 
+jellyfin_caddy_labels:
+  caddy: jellyfin.poppylabs.dev
+  caddy.reverse_proxy: jellyfin:8096
+
 # The library, the users and every watch position live in jellyfin_config_path.
 # A converge against an empty one is a silent factory reset, so this refuses.
 jellyfin_allow_empty_data: false
