@@ -1,0 +1,112 @@
+---
+- name: Find the mountpoint backing the downloads dataset
+  tags: ['nzbget']
+  ansible.builtin.command:
+    cmd: findmnt -n -o TARGET --target {{ nzbget_downloads_path }}
+  register: nzbget_downloads_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert the downloads folder is its own dataset
+  tags: ['nzbget']
+  ansible.builtin.assert:
+    that:
+      - nzbget_downloads_mount.stdout == nzbget_downloads_path
+    fail_msg: >-
+      {{ nzbget_downloads_path }} is not a mountpoint (findmnt returned
+      '{{ nzbget_downloads_mount.stdout }}'). Run
+      `mise run coruscant -- --tags storage` first, or the downloads land on a
+      plain directory inside hddpool.
+
+- name: Assert the NZBGet secrets are present
+  tags: ['nzbget']
+  ansible.builtin.assert:
+    that:
+      - nzbget_password | default('') | length > 0
+      - tweaknews_username | default('') | length > 0
+      - tweaknews_password | default('') | length > 0
+    fail_msg: >-
+      nzbget_password, tweaknews_username or tweaknews_password is empty. Add
+      them in Proton Pass, reference them from fnox.toml, and run the playbook
+      via `fnox exec -- ...`.
+  no_log: true
+
+- name: Create the NZBGet directories
+  ansible.builtin.import_role:
+    name: docker
+    tasks_from: directory
+  vars:
+    docker_dir_paths:
+      - "{{ nzbget_config_path }}"
+      - "{{ nzbget_downloads_path }}"
+    docker_dir_owner: "1000"
+    docker_dir_group: "1000"
+  tags: ['nzbget']
+
+- name: Render NZBGet's configuration
+  tags: ['nzbget']
+  ansible.builtin.template:
+    src: nzbget.conf.j2
+    dest: "{{ nzbget_config_path }}/nzbget.conf"
+    owner: "1000"
+    group: "1000"
+    mode: "0600"
+  register: nzbget_config
+  no_log: true
+
+- name: Run the NZBGet container
+  tags: ['nzbget']
+  community.docker.docker_container:
+    name: nzbget
+    image: "{{ nzbget_image }}"
+    state: started
+    restart_policy: always
+    env:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/London
+    volumes:
+      - "{{ nzbget_config_path }}:/config"
+      - "{{ nzbget_downloads_path }}:/data/downloads"
+    networks:
+      - name: app
+      - name: caddy
+    labels: "{{ caddy_common_labels | combine(nzbget_caddy_labels) }}"
+
+- name: Restart NZBGet after a configuration change
+  tags: ['nzbget']
+  community.docker.docker_container:
+    name: nzbget
+    image: "{{ nzbget_image }}"
+    state: started
+    restart: true
+  when: nzbget_config is changed and not ansible_check_mode
+
+- name: Read NZBGet's effective configuration
+  tags: ['nzbget']
+  ansible.builtin.command:
+    cmd: docker exec nzbget /app/nzbget/nzbget -c /config/nzbget.conf --printconfig
+  register: nzbget_effective_config
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+  retries: 5
+  delay: 2
+  until: nzbget_effective_config.rc == 0
+
+- name: Assert NZBGet is using the declared news server
+  tags: ['nzbget']
+  ansible.builtin.assert:
+    that:
+      - "'news.tweaknews.eu' in nzbget_effective_config.stdout"
+      - "'Server1.Host' in nzbget_effective_config.stdout"
+      - "'/data/downloads' in nzbget_effective_config.stdout"
+      - "'/app/nzbget/webui' in nzbget_effective_config.stdout"
+    fail_msg: >-
+      NZBGet's effective configuration does not contain the declared server
+      host, MainDir or WebDir. Run
+      `docker exec nzbget /app/nzbget/nzbget -c /config/nzbget.conf --printconfig`
+      on coruscant to see what NZBGet loaded.
+  no_log: true

@@ -1,0 +1,13 @@
+---
+nzbget_image: lscr.io/linuxserver/nzbget:v26.3-ls276
+nzbget_config_path: "{{ docker_data_root }}/nzbget/config"
+nzbget_downloads_path: "{{ media_data_root }}/downloads"
+nzbget_web_user: nzbget
+nzbget_tweaknews_host: news.tweaknews.eu
+nzbget_tweaknews_port: 563
+# TweakNews allows up to 60 connections; its NZBGet guide suggests starting at 10.
+nzbget_tweaknews_connections: 10
+
+nzbget_caddy_labels:
+  caddy: nzbget.poppylabs.dev
+  caddy.reverse_proxy: nzbget:6789

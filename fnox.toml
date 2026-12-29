@@ -30,3 +30,7 @@ TF_VAR_cloudflare_r2_account_id= { provider = "protonpass", value = "terraform/c
 OPENWEBUI_SECRET_KEY= { provider = "protonpass", value = "openwebui/API Key" }
 EXA_API_KEY= { provider = "protonpass", value = "exa/API Key" }
 FIRECRAWL_API_KEY= { provider = "protonpass", value = "firecrawl/API Key" }
+
+NZBGET_PASSWORD= { provider = "protonpass", value = "nzbget/password" }
+TWEAKNEWS_USERNAME= { provider = "protonpass", value = "tweaknews/username" }
+TWEAKNEWS_PASSWORD= { provider = "protonpass", value = "tweaknews/password" }
