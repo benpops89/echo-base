@@ -1,7 +1,9 @@
 ---
-# webui.db was migrated to alembic revision a8c3e5f2d917 by 0.14.3.
-# Restore the pre-upgrade backup before running an older image.
-openwebui_version: 0.14.3
+# Pinned by digest: the tag is informational, so the image cannot change under
+# us while the tag stays the same. webui.db was migrated to alembic revision
+# a8c3e5f2d917 by 0.14.3; restore the pre-upgrade backup before running an
+# older image.
+openwebui_image: "ghcr.io/open-webui/open-webui:0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076"
 
 openwebui_caddy_labels:
   caddy: chat.poppylabs.dev

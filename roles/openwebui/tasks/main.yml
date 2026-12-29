@@ -31,7 +31,7 @@
   tags: ['openwebui']
   community.docker.docker_container:
     name: openwebui
-    image: "ghcr.io/open-webui/open-webui:{{ openwebui_version }}"
+    image: "{{ openwebui_image }}"
     state: started
     restart_policy: always
     volumes:
