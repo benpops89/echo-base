@@ -1,5 +1,7 @@
 ---
-openwebui_version: 0.10.2
+# webui.db was migrated to alembic revision a8c3e5f2d917 by 0.14.3.
+# Restore the pre-upgrade backup before running an older image.
+openwebui_version: 0.14.3
 
 openwebui_caddy_labels:
   caddy: chat.poppylabs.dev

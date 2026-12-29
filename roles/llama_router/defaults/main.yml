@@ -1,8 +1,4 @@
 ---
-# Open WebUI. Must be >= 0.10.0: webui.db is at alembic revision 42e2978c7933,
-# which older images cannot read (they crash-loop on "no such column: config.id").
-openwebui_version: 0.10.2
-
 # llama.cpp router. The image is pinned by digest because upstream no longer
 # publishes per-build CUDA tags (server-cuda-b<N> stops at b5343): server-cuda
 # resolved to b13043 on 2026-12-07. Re-resolve the tag when moving the pin.
