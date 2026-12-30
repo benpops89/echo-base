@@ -147,6 +147,7 @@
     that:
       - "'news.tweaknews.eu' in nzbget_effective_config.stdout"
       - "'Server1.Host' in nzbget_effective_config.stdout"
+      - "('ControlUsername = \"' ~ nzbget_web_user ~ '\"') in nzbget_effective_config.stdout"
       - "'/app/nzbget/webui' in nzbget_effective_config.stdout"
       - "'/root/' not in nzbget_effective_config.stdout"
       - "'/root/' not in (nzbget_effective_config.stderr | default(''))"

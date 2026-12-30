@@ -182,7 +182,8 @@
     cmd: >-
       sqlite3 "file:{{ holyarrs_config_path }}/holyarrs.db?mode=ro"
       "SELECT count(*) FROM downloaders WHERE name='NZBGet' AND
-      url='http://nzbget:6789' AND removed=0;"
+      url='http://nzbget:6789' AND username='{{ nzbget_web_user }}' AND
+      removed=0;"
   register: holyarrs_downloader_count
   changed_when: false
   failed_when: false

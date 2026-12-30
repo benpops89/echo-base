@@ -13,6 +13,11 @@ media_data_root: /hddpool
 # HOME: ansible.cfg disables play-level become precisely because sudo -H hands
 # tasks /root as HOME, which would make this resolve to /root/docker.
 docker_legacy_root: /home/ben/docker
+
+# NZBGet's web login. Both NZBGet and HolyArrs's downloader render it; the
+# image's default username (nzbget) is not recommended.
+nzbget_web_user: ben
+
 # The one place the Cloudflare DNS challenge is defined. Every web-facing role
 # combines this with its own host and upstream; no role carries the token, and no
 # container label is written by hand. It lives here rather than in roles/docker

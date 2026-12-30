@@ -143,11 +143,12 @@ from rendered config files, not UI setup.
    mounts it.
 3. `mise run coruscant -- --tags nzbget` — writes
    `/ssdpool/docker/nzbget/config/nzbget.conf` (TweakNews at
-   `news.tweaknews.eu:563`, `MainDir=/data/downloads`, web user `nzbget`) and
+   `news.tweaknews.eu:563`, `MainDir=/data/downloads`, web user `ben`) and
    publishes `https://nzbget.poppylabs.dev`.
 4. `mise run coruscant -- --tags holyarrs` — creates the owner `ben` from the
    password file, writes `holyarrs.yaml`, and publishes
-   `https://holyarrs.poppylabs.dev`. Sign in as `ben`; NZBGeek and NZBGet should
+   `https://holyarrs.poppylabs.dev`. Sign in as `ben` (NZBGet also signs in as
+   `ben`); NZBGeek and NZBGet should
    show Working. The folder check warns "Each import makes a full copy" — that is
    expected because `downloads`, `movies` and `tvshows` are separate ZFS datasets.
 5. **Add titles in HolyArrs** (titles and people are not part of the config file;

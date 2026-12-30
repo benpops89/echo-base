@@ -10,7 +10,7 @@ downloaders:
   - name: NZBGet
     kind: nzbget
     url: http://nzbget:6789
-    username: nzbget
+    username: {{ nzbget_web_user }}
     secret: { from_env: NZBGET_PASSWORD }
     allow_local_network: true
 sources:

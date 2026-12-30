@@ -27,6 +27,9 @@ root-owned `intermediate` directory). The assertions now require every path,
 no `/root` reference, no `[ERROR]` line, and the unpack/certificate options;
 TweakNews tested successfully with certificate verification level 2.
 `ArticleCache=500` and `WriteBuffer=1024` clear NZBGet's performance warnings.
+NZBGet's web username was changed from the image default (`nzbget`) to `ben` via
+a shared `nzbget_web_user` in `group_vars/all/main.yml`, used by both the NZBGet
+config and HolyArrs's downloader entry.
 **Depends on:** `2026-12-12-per-tool-roles-design.md` (the per-tool role shape)
 and the caddy label contract in `AGENTS.md`. Uses the existing
 `hddpool/media/movies` and `hddpool/media/tvshows` datasets and Jellyfin's
@@ -228,7 +231,8 @@ Every task carries the `nzbget` tag.
     `/data/downloads`, read-write. Only the downloads dataset is mounted, not the
     whole pool: NZBGet needs no access to the library or the other datasets, and
     it still sees the same `/data/downloads` path HolyArrs uses.
-  - `nzbget_web_user: nzbget`.
+  - `nzbget_web_user: ben` (shared in `group_vars/all/main.yml` because the
+    HolyArrs role renders it too).
   - `nzbget_tweaknews_host: news.tweaknews.eu`,
     `nzbget_tweaknews_port: 563`, `nzbget_tweaknews_connections: 10` (up to 60
     allowed; start at 10 per TweakNews's NZBGet guide).
@@ -339,7 +343,7 @@ Every task carries the `holyarrs` tag.
     - name: NZBGet
       kind: nzbget
       url: http://nzbget:6789
-      username: nzbget
+      username: {{ nzbget_web_user }}
       secret: { from_env: NZBGET_PASSWORD }
   sources:
     - name: NZBGeek
@@ -424,7 +428,7 @@ Prerequisites in Proton Pass (vault `System`): `nzbget/password`,
    `hddpool/downloads`.
 2. `mise run coruscant -- --tags nzbget` — writes `nzbget.conf` (TweakNews
    server, paths, web credentials) and starts NZBGet at
-   `https://nzbget.poppylabs.dev`. Sign in as `nzbget` with the Proton Pass
+   `https://nzbget.poppylabs.dev`. Sign in as `ben` with the Proton Pass
    password; confirm Settings → News-Servers shows Tweaknews and the
    configuration check passes.
 3. `mise run coruscant -- --tags holyarrs` — writes the owner password file and
