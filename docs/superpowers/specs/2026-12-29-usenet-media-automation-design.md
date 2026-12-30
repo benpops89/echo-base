@@ -26,6 +26,7 @@ creates the work directories and log file owned 1000 and runs the
 root-owned `intermediate` directory). The assertions now require every path,
 no `/root` reference, no `[ERROR]` line, and the unpack/certificate options;
 TweakNews tested successfully with certificate verification level 2.
+`ArticleCache=500` and `WriteBuffer=1024` clear NZBGet's performance warnings.
 **Depends on:** `2026-12-12-per-tool-roles-design.md` (the per-tool role shape)
 and the caddy label contract in `AGENTS.md`. Uses the existing
 `hddpool/media/movies` and `hddpool/media/tvshows` datasets and Jellyfin's
