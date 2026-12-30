@@ -167,6 +167,9 @@
       - "'FileNaming = \"auto\"' in nzbget_effective_config.stdout"
       - "'ArticleCache = \"500\"' in nzbget_effective_config.stdout"
       - "'WriteBuffer = \"1024\"' in nzbget_effective_config.stdout"
+      - "'ParBuffer = \"250\"' in nzbget_effective_config.stdout"
+      - "'AppendCategoryDir = \"no\"' in nzbget_effective_config.stdout"
+      - "'CursesNzbName = \"no\"' in nzbget_effective_config.stdout"
       - "'Unpack = \"yes\"' in nzbget_effective_config.stdout"
     fail_msg: >-
       NZBGet's effective configuration does not contain the declared paths or

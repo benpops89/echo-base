@@ -26,7 +26,9 @@ creates the work directories and log file owned 1000 and runs the
 root-owned `intermediate` directory). The assertions now require every path,
 no `/root` reference, no `[ERROR]` line, and the unpack/certificate options;
 TweakNews tested successfully with certificate verification level 2.
-`ArticleCache=500` and `WriteBuffer=1024` clear NZBGet's performance warnings.
+`ArticleCache=500`, `WriteBuffer=1024` and `ParBuffer=250` clear NZBGet's
+performance warnings; `CursesNzbName=no` and `AppendCategoryDir=no` drop two
+irrelevant Info notices (the server runs in log mode and has one category).
 NZBGet's web username was changed from the image default (`nzbget`) to `ben` via
 a shared `nzbget_web_user` in `group_vars/all/main.yml`, used by both the NZBGet
 config and HolyArrs's downloader entry.
