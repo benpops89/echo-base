@@ -31,7 +31,13 @@ performance warnings; `CursesNzbName=no` and `AppendCategoryDir=no` drop two
 irrelevant Info notices (the server runs in log mode and has one category).
 NZBGet's web username was changed from the image default (`nzbget`) to `ben` via
 a shared `nzbget_web_user` in `group_vars/all/main.yml`, used by both the NZBGet
-config and HolyArrs's downloader entry.
+config and HolyArrs's downloader entry. `QueueDir` moved to `/config/queue` on
+the SSD pool (and `ContinuePartial=yes` enabled): NZBGet 26.3's `StatMeter::Save`
+holds the volume-stats mutex across an fsync of `queue/stats`, which stalled
+`status`/`servervolumes` for tens of seconds while HolyArrs copied an import on
+the busy HDD pool; the state files were migrated while the container was stopped.
+`NzbDir`, `TempDir` and `ScriptDir` stay under `/data/downloads` because the
+queue state references NZBGet's incoming path.
 **Depends on:** `2026-12-12-per-tool-roles-design.md` (the per-tool role shape)
 and the caddy label contract in `AGENTS.md`. Uses the existing
 `hddpool/media/movies` and `hddpool/media/tvshows` datasets and Jellyfin's

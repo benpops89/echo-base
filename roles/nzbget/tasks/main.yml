@@ -39,11 +39,11 @@
   vars:
     docker_dir_paths:
       - "{{ nzbget_config_path }}"
+      - "{{ nzbget_config_path }}/queue"
       - "{{ nzbget_downloads_path }}"
       - "{{ nzbget_downloads_path }}/dst"
       - "{{ nzbget_downloads_path }}/intermediate"
       - "{{ nzbget_downloads_path }}/nzb"
-      - "{{ nzbget_downloads_path }}/queue"
       - "{{ nzbget_downloads_path }}/tmp"
       - "{{ nzbget_downloads_path }}/scripts"
     docker_dir_owner: "1000"
@@ -108,8 +108,8 @@
       docker exec -u 1000:1000 nzbget sh -c
       'for d in /data/downloads /data/downloads/dst
       /data/downloads/intermediate /data/downloads/nzb
-      /data/downloads/queue /data/downloads/tmp /data/downloads/scripts
-      /config; do test -w "$d" || exit 1; done'
+      /data/downloads/tmp /data/downloads/scripts /config /config/queue;
+      do test -w "$d" || exit 1; done'
   register: nzbget_writable
   changed_when: false
   failed_when: false
@@ -157,7 +157,7 @@
       - "'/data/downloads/dst' in nzbget_effective_config.stdout"
       - "'/data/downloads/intermediate' in nzbget_effective_config.stdout"
       - "'/data/downloads/nzb' in nzbget_effective_config.stdout"
-      - "'/data/downloads/queue' in nzbget_effective_config.stdout"
+      - "'/config/queue' in nzbget_effective_config.stdout"
       - "'/data/downloads/tmp' in nzbget_effective_config.stdout"
       - "'/data/downloads/scripts' in nzbget_effective_config.stdout"
       - "'/config/nzbget.log' in nzbget_effective_config.stdout"

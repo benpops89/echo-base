@@ -7,7 +7,10 @@ MainDir=/data/downloads
 DestDir=/data/downloads/dst
 InterDir=/data/downloads/intermediate
 NzbDir=/data/downloads/nzb
-QueueDir=/data/downloads/queue
+# QueueDir lives on the SSD pool: NZBGet 26.3 holds the stats mutex across
+# fsync of queue/stats, which stalls status/servervolumes when queue/ is on
+# the busy HDD pool.
+QueueDir=/config/queue
 TempDir=/data/downloads/tmp
 ScriptDir=/data/downloads/scripts
 LogFile=/config/nzbget.log
@@ -18,6 +21,7 @@ ConfigTemplate=/app/nzbget/webui/nzbget.conf.template
 CertCheck=yes
 CertStore=/app/nzbget/cacert.pem
 FileNaming=auto
+ContinuePartial=yes
 AppendCategoryDir=no
 ArticleCache=500
 WriteBuffer=1024
