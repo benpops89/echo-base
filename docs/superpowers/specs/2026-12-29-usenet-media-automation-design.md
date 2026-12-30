@@ -13,7 +13,19 @@ subtitle sites, and only reports the expected cross-dataset copy warnings;
 second converge is `changed=0` with unchanged container IDs, and drift edits to
 both rendered configs were restored by the next converge. Operator end-to-end
 verification (adding a title, download, subtitle, Jellyfin metadata) is pending.
-**Deviations:** none.
+**Deviations:** The first NZBGet implementation declared only `MainDir` and
+`InterDir` and trusted omitted options to use sensible defaults. NZBGet's
+compiled defaults instead pointed `DestDir`, `NzbDir`, `QueueDir`, `TempDir`,
+`ScriptDir`, `LogFile` and `LockFile` at `~/downloads` (which resolves to
+`/root/downloads` in the container, unwritable by uid 1000) and set `Unpack=no`
+and `CertCheck=no`. The role now declares every path (`/data/downloads/*`, log
+and lock under `/config`) plus `Unpack=yes`, `CertCheck=yes` with the image's
+`CertStore`, and the cleanup/naming options the shipped template enables; it
+creates the work directories and log file owned 1000 and runs the
+`--printconfig` probe as uid 1000 (the earlier root-run probe had created a
+root-owned `intermediate` directory). The assertions now require every path,
+no `/root` reference, no `[ERROR]` line, and the unpack/certificate options;
+TweakNews tested successfully with certificate verification level 2.
 **Depends on:** `2026-12-12-per-tool-roles-design.md` (the per-tool role shape)
 and the caddy label contract in `AGENTS.md`. Uses the existing
 `hddpool/media/movies` and `hddpool/media/tvshows` datasets and Jellyfin's

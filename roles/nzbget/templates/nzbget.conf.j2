@@ -1,10 +1,33 @@
-# Minimal NZBGet config rendered by Ansible. Options omitted here use NZBGet's
-# defaults. Changes made in the UI to options declared here are reverted by the
-# next converge.
+# NZBGet config rendered by Ansible. Options omitted here fall back to
+# NZBGet's compiled defaults, which differ from the shipped template (for
+# example Unpack and CertCheck): declare anything this pipeline relies on.
+# Changes made in the UI to options declared here are reverted by the next
+# converge.
 MainDir=/data/downloads
+DestDir=/data/downloads/dst
 InterDir=/data/downloads/intermediate
+NzbDir=/data/downloads/nzb
+QueueDir=/data/downloads/queue
+TempDir=/data/downloads/tmp
+ScriptDir=/data/downloads/scripts
+LogFile=/config/nzbget.log
+LockFile=/config/nzbget.lock
+WriteLog=rotate
 WebDir=/app/nzbget/webui
 ConfigTemplate=/app/nzbget/webui/nzbget.conf.template
+CertCheck=yes
+CertStore=/app/nzbget/cacert.pem
+FileNaming=auto
+NzbCleanupDisk=yes
+Unpack=yes
+UnpackCleanupDisk=yes
+ExtCleanupDisk=.par2, .sfv
+ParIgnoreExt=.sfv, .nzb, .nfo
+UnpackIgnoreExt=.cbr
+PostStrategy=balanced
+ReorderFiles=yes
+KeepHistory=30
+HealthCheck=park
 ControlIP=0.0.0.0
 ControlPort=6789
 ControlUsername={{ nzbget_web_user }}

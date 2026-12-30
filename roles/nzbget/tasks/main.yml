@@ -40,6 +40,12 @@
     docker_dir_paths:
       - "{{ nzbget_config_path }}"
       - "{{ nzbget_downloads_path }}"
+      - "{{ nzbget_downloads_path }}/dst"
+      - "{{ nzbget_downloads_path }}/intermediate"
+      - "{{ nzbget_downloads_path }}/nzb"
+      - "{{ nzbget_downloads_path }}/queue"
+      - "{{ nzbget_downloads_path }}/tmp"
+      - "{{ nzbget_downloads_path }}/scripts"
     docker_dir_owner: "1000"
     docker_dir_group: "1000"
   tags: ['nzbget']
@@ -54,6 +60,18 @@
     mode: "0600"
   register: nzbget_config
   no_log: true
+
+- name: Ensure NZBGet's log file exists
+  tags: ['nzbget']
+  ansible.builtin.file:
+    path: "{{ nzbget_config_path }}/nzbget.log"
+    state: touch
+    owner: "1000"
+    group: "1000"
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
+  become: true
 
 - name: Run the NZBGet container
   tags: ['nzbget']
@@ -83,10 +101,37 @@
     restart: true
   when: nzbget_config is changed and not ansible_check_mode
 
+- name: Check NZBGet's work directories are writable by uid 1000
+  tags: ['nzbget']
+  ansible.builtin.command:
+    cmd: >-
+      docker exec -u 1000:1000 nzbget sh -c
+      'for d in /data/downloads /data/downloads/dst
+      /data/downloads/intermediate /data/downloads/nzb
+      /data/downloads/queue /data/downloads/tmp /data/downloads/scripts
+      /config; do test -w "$d" || exit 1; done'
+  register: nzbget_writable
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Assert NZBGet's work directories are writable by uid 1000
+  tags: ['nzbget']
+  ansible.builtin.assert:
+    that:
+      - nzbget_writable.rc == 0
+    fail_msg: >-
+      One of NZBGet's work directories is not writable by uid 1000.
+      Check ownership under /hddpool/downloads and /ssdpool/docker/nzbget.
+
+# Run as uid 1000: --printconfig creates missing directories, and as root that
+# would leave root-owned directories the NZBGet process cannot write.
 - name: Read NZBGet's effective configuration
   tags: ['nzbget']
   ansible.builtin.command:
-    cmd: docker exec nzbget /app/nzbget/nzbget -c /config/nzbget.conf --printconfig
+    cmd: >-
+      docker exec -u 1000:1000 nzbget /app/nzbget/nzbget -c /config/nzbget.conf
+      --printconfig
   register: nzbget_effective_config
   changed_when: false
   failed_when: false
@@ -96,17 +141,33 @@
   delay: 2
   until: nzbget_effective_config.rc == 0
 
-- name: Assert NZBGet is using the declared news server
+- name: Assert NZBGet is using the declared paths and news server
   tags: ['nzbget']
   ansible.builtin.assert:
     that:
       - "'news.tweaknews.eu' in nzbget_effective_config.stdout"
       - "'Server1.Host' in nzbget_effective_config.stdout"
-      - "'/data/downloads' in nzbget_effective_config.stdout"
       - "'/app/nzbget/webui' in nzbget_effective_config.stdout"
+      - "'/root/' not in nzbget_effective_config.stdout"
+      - "'/root/' not in (nzbget_effective_config.stderr | default(''))"
+      - "'Permission denied' not in (nzbget_effective_config.stderr | default(''))"
+      - "'[ERROR]' not in nzbget_effective_config.stdout"
+      - "'[ERROR]' not in (nzbget_effective_config.stderr | default(''))"
+      - "'/data/downloads/dst' in nzbget_effective_config.stdout"
+      - "'/data/downloads/intermediate' in nzbget_effective_config.stdout"
+      - "'/data/downloads/nzb' in nzbget_effective_config.stdout"
+      - "'/data/downloads/queue' in nzbget_effective_config.stdout"
+      - "'/data/downloads/tmp' in nzbget_effective_config.stdout"
+      - "'/data/downloads/scripts' in nzbget_effective_config.stdout"
+      - "'/config/nzbget.log' in nzbget_effective_config.stdout"
+      - "'/config/nzbget.lock' in nzbget_effective_config.stdout"
+      - "'CertCheck = \"yes\"' in nzbget_effective_config.stdout"
+      - "'CertStore = \"/app/nzbget/cacert.pem\"' in nzbget_effective_config.stdout"
+      - "'FileNaming = \"auto\"' in nzbget_effective_config.stdout"
+      - "'Unpack = \"yes\"' in nzbget_effective_config.stdout"
     fail_msg: >-
-      NZBGet's effective configuration does not contain the declared server
-      host, MainDir or WebDir. Run
-      `docker exec nzbget /app/nzbget/nzbget -c /config/nzbget.conf --printconfig`
+      NZBGet's effective configuration does not contain the declared paths or
+      news server, or still points at /root/downloads. Run
+      `docker exec -u 1000:1000 nzbget /app/nzbget/nzbget -c /config/nzbget.conf --printconfig`
       on coruscant to see what NZBGet loaded.
   no_log: true
